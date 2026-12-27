@@ -181,7 +181,7 @@ test('a damaged settings file is set aside', async (t) => {
 test('a failed backup is tried again after the pause, without anybody doing anything', async (t) => {
   assert.equal(RETRY_MS, 30_000);
   const place = await temp(t);
-  const h = await Home.start(await temp(t), box, { retryMs: 50 });
+  const h = await Home.start(await temp(t), box, { retryMs: 800 });
   await h.createVault(await temp(t), 'V');
   await h.backupSetup(place, false);
   // The contents folder is gone: the place is there, but every backup fails.

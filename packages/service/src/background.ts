@@ -12,7 +12,7 @@ export abstract class Background {
   private cut = new AbortController();
   private working: Promise<void> | null = null;
   private resting = false;
-  /** Asked for while the last run was still ending. */
+  /** Asked for during a run: it may be past looking already, and only writing down what it learned. */
   private again = false;
   private turn: Promise<void> = Promise.resolve();
 
@@ -58,7 +58,7 @@ export abstract class Background {
   look(): void {
     if (!this.vault || this.resting) return;
     if (this.working) {
-      this.again = this.cut.signal.aborted;
+      this.again = true;
       return;
     }
     this.cut = new AbortController();
