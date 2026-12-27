@@ -9,6 +9,10 @@
 - Die Module laufen jetzt auch unter Linux, die Suche nach Bedeutung auch auf Macs mit Apple-Chip
 - „Anleitung des Herstellers“ führt auf Linux und Mac zur Installation der Agenten
 - Kennzeichnung als Beta, Handbuch auf Deutsch und Englisch
+- **Diktieren:** „nicht absenden“ oder „ich muss den Brief abschicken“ schickt nichts mehr ab, nur ein eigenes „Absenden“ am Ende
+- Behoben: Kam über einer Aufgabe eine Zeile dazu, sprang das offene Datumsfeld zur Nachbaraufgabe
+- Behoben: Eine Notiz, die während des Speicherns geändert wurde, fehlte in der Suche nach Bedeutung bis zur nächsten Änderung
+- Funktionen einer offenen E-Mail fragen nach, wenn sie gesprochen werden
 
 ## 0.6.1 I (27.12.2026)
 

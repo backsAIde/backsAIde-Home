@@ -48,7 +48,7 @@ Dictation and spoken commands are not part of the package. If you want them, ins
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Automatic tests and clicking through the program | yes | yes | see release notes |
+| Automatic tests and clicking through the program | yes | yes, on a test computer | yes, on a test computer |
 | Installing and starting | yes | yes, on a test computer | yes, on a test computer |
 | Everyday use by people | a little | no | no |
 

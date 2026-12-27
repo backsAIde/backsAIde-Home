@@ -48,7 +48,7 @@ El dictado y los comandos de voz no vienen en el paquete. Si los quieres, instal
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Pruebas automáticas y recorrido por el programa | sí | sí | ver las notas de la versión |
+| Pruebas automáticas y recorrido por el programa | sí | sí, en un ordenador de prueba | sí, en un ordenador de prueba |
 | Instalar y abrir | sí | sí, en un ordenador de prueba | sí, en un ordenador de prueba |
 | Uso diario por personas | un poco | no | no |
 

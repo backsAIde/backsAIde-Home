@@ -71,7 +71,7 @@ Wo was liegt:
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Automatische Tests und Durchklicken des Programms | ja | ja | siehe Hinweise zur Version |
+| Automatische Tests und Durchklicken des Programms | ja | ja, auf einem Testrechner | ja, auf einem Testrechner |
 | Installieren und Starten | ja | ja, auf einem Testrechner | ja, auf einem Testrechner |
 | Benutzung im Alltag | wenig | nein | nein |
 

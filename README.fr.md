@@ -48,7 +48,7 @@ La dictée et les commandes vocales ne font pas partie du paquet. Si tu les veux
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Tests automatiques et parcours du programme | oui | oui | voir les notes de version |
+| Tests automatiques et parcours du programme | oui | oui, sur un ordinateur de test | oui, sur un ordinateur de test |
 | Installation et lancement | oui | oui, sur un ordinateur de test | oui, sur un ordinateur de test |
 | Usage quotidien par des personnes | un peu | non | non |
 
