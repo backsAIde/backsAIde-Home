@@ -92,7 +92,7 @@ export class Embedder {
     const file = join(this.dir, RUNNING);
     const pid = Number(await readFile(file, 'utf8').catch(() => ''));
     if (!pid) return;
-    const [tool, args]: [string, string[]] = process.platform === 'win32' ? ['tasklist.exe', ['/fi', `PID eq ${pid}`, '/fo', 'csv', '/nh']] : ['ps', ['-ww', '-p', String(pid), '-o', 'args=']];
+    const [tool, args]: [string, string[]] = process.platform === 'win32' ? [join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tasklist.exe'), ['/fi', `PID eq ${pid}`, '/fo', 'csv', '/nh']] : ['ps', ['-ww', '-p', String(pid), '-o', 'args=']];
     const list = await new Promise<string>((ok) => execFile(tool, args, { windowsHide: true, timeout: 10_000 }, (_e, out) => ok(out)));
     if (list.includes(process.platform === 'win32' ? `"${PROGRAM}","${pid}"` : join(this.dir, PROGRAM)))
       try {

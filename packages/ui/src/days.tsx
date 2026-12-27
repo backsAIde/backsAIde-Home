@@ -79,7 +79,8 @@ export function Days({ close }: { close: () => void }) {
       <div class="db">
         <div class="cal">
           {WEEK.map((w) => <span class="wd">{w}</span>)}
-          {monthDays(first).map((d) => {
+          {/* A last week that belongs to the next month alone only takes the room of what stands below. */}
+          {monthDays(first).filter((_d, i, all) => i < 35 || all[35]?.getMonth() === first.getMonth()).map((d) => {
             const own = has(d);
             const x = by.get(dayKey(d));
             const lines = [...(x?.events.map((e) => (e.time ? `${e.time} ${e.title}` : e.title)) ?? []), ...(x?.tasks.map((t) => t.text) ?? [])];

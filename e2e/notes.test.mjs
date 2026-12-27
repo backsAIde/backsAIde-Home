@@ -15,6 +15,14 @@ await step('first start asks for the folder', () => page.getByText('Wo sollen de
 await step('overview of an existing folder', () => openVault());
 await step('notiz', async () => { await page.locator('.nc', { has: page.locator('b', { hasText: /^Willkommen$/ }) }).locator('.go').click(); await page.locator('.cm-content').waitFor(); });
 await step('lesen', async () => { await page.getByRole('radio', { name: 'Lesen' }).click(); await page.locator('.read').waitFor(); });
+await step('a link in the note is reached and opened with the keys alone', async () => {
+  const link = page.locator('.read').getByRole('link', { name: 'Projekte/Hochbeet' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await until(async () => (await page.locator('.nh .h1').inputValue()) === 'Hochbeet', 'the linked note');
+  await btn('Zurück').click();
+  await until(async () => (await page.locator('.nh .h1').inputValue()) === 'Willkommen', 'back');
+});
 await step('schreiben', async () => {
   await page.getByRole('radio', { name: 'Schreiben' }).click();
   await page.locator('.cm-content').click();
@@ -38,7 +46,7 @@ await step('printing waits for the pictures and comes back to writing', async ()
   assert.match(text, /Ende von aussen/);
   await page.locator('.cm-content').waitFor();
 });
-await step('suche', async () => { await page.keyboard.press('ControlOrMeta+k'); await page.locator('.si input').fill('hochbeet'); await page.locator('.drop .nc').first().waitFor(); });
+await step('suche', async () => { await page.keyboard.press('ControlOrMeta+k'); await page.locator('.si input').fill('hochbeet'); await page.locator('.drop .nc').first().waitFor(); assert.ok((await page.locator('.kws').boundingBox()).x >= 15, 'the keywords do not stick to the edge'); });
 await step('befehle', async () => { await page.locator('.si input').fill('sich'); await page.locator('.cmd').first().waitFor(); });
 await esc(); await esc();
 await step('kalender', async () => { await btn('Kalender').click(); await page.locator('.cal').waitFor(); }); await esc();

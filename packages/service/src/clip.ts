@@ -78,7 +78,8 @@ const PICTURE = /!\[((?:[^\]\\]|\\.)*)\]\(<?([^\s()<>]*(?:\([^\s()<>]*\)[^\s()<>
 export const smooth = (md: string): string =>
   md
     .replace(/\[\s*(!\[(?:[^\]\\]|\\.)*\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+"[^"]*")?\))\s*\]\([^()\s]*(?:\([^()\s]*\)[^()\s]*)*(?:\s+"[^"]*")?\)/g, '$1')
-    .replace(/(?<!!)\[\s*\n([^[\]]*?)\s*\]\(/g, (_a, t: string) => `[${t.replace(/\s+/g, ' ').trim()}](`);
+    // The break is looked for in what was found: as a part of the pattern, a page full of blank lines would hold it up for minutes.
+    .replace(/(?<!!)\[([^[\]]*)\]\(/g, (a: string, t: string) => (/^\s*\n/.test(t) ? `[${t.trim().split(/\s+/).join(' ')}](` : a));
 
 /** Brings the pictures of a page into the vault. What does not come stays as a link. */
 export async function withPictures(get: WebGet, page: { url: string; markdown: string }, keep: (name: string, data: Uint8Array) => Promise<string>): Promise<string> {

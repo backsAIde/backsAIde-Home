@@ -4,7 +4,7 @@
   "default_locale": "en",
   "short_name": "backsAIde Home",
   "description": "__MSG_what__",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0H2CmauRM8A07DJMYfXR4+TkbkcIfCZo3wmLQ5Euz4qRLxk1XvEqs/EsI90Q09DolXEvyLCQmF60skJdX/eZgzuDkSbhWGNElZgTxUEn8aEZNYaQ57MeOAnaW7M7Fb6Nkpl9YD/l7SUeF87OKuU35CFmTo6kV94XVS/bia7aUet/YjSuSp69dkISmFfezo3ohrYoZZKFcpv9kwSNMVOpIs41oiv/Rie/iURxNuPIb/oRzq9rs4pI7jG5A0AxGTO8glHQZlKgbrrjy/J5hgfLKZxOj3SiuBt5D127Q2K5IsHhjaVb2wxfOx1fwVNV9RNdpB6h8N1cF1rg8SG+K9gTTwIDAQAB",
   "permissions": ["activeTab", "scripting"],

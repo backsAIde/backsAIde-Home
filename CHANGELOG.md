@@ -2,6 +2,14 @@
 
 0.7.0 ist die erste öffentliche Fassung. Interne Stände davor tragen ein „I“ hinter der Nummer.
 
+## 0.7.1 Beta (27.12.2026)
+
+- Links in der Leseansicht gehen auch mit Tab und Eingabetaste
+- Behoben: Eine präparierte Webseite konnte das Sammeln lange aufhalten
+- Behoben: Beim Schließen eines Gesprächs mit einem Agenten konnte ein Fehler auftreten
+- Die Startseite der Agenten nutzt die ganze Breite, die Leiste der Agenten und die Titelzeile brauchen in kleinen Fenstern weniger Platz
+- Kästchen zum Abhaken sind leichter zu treffen. „Erinnern“, die Stichwörter in der Suche und der Kalender sitzen richtig
+
 ## 0.7.0 Beta (27.12.2026)
 
 - **Linux und macOS:** Pakete für Ubuntu und Debian (.deb), andere Linux (.AppImage), Apple-Chip und Intel (.dmg)

@@ -18,7 +18,7 @@ function page() {
   return { url: location.href, html: `<!doctype html><html><head>${head.outerHTML}</head><body>${box.outerHTML}</body></html>` };
 }
 
-(async () => {
+void (async () => {
   document.documentElement.lang = chrome.i18n.getUILanguage();
   say(text('busy'));
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

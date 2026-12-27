@@ -35,6 +35,11 @@ function Text({ s, on }: { s: string; on: ReadActions }) {
 export const embedTarget = (target: string, subpath: string): string => (/\.pdf$/i.test(target) && subpath ? `${target}#${subpath.replace(/^#/, '')}` : target);
 
 /** A picture, recording or other file of the vault. Pictures from the internet are not loaded: that would tell a stranger when the note is read. */
+/** A link inside the notes has no address of its own; so that Tab finds it and it is read out as one, it says what it is. */
+const Go = ({ run, title, children }: { run: () => void; title?: string; children: ComponentChildren }) => (
+  <a class="wl" role="link" tabIndex={0} {...(title ? { title } : {})} onClick={run} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), run())}>{children}</a>
+);
+
 export function Embed({ target: given, alt, on }: { target: string; alt: string; on: ReadActions }) {
   // Only a PDF has pages: `Bericht.pdf#page=3`.
   const [target = given, place = ''] = /\.pdf#/i.test(given) ? given.split('#') : [given];
@@ -47,7 +52,7 @@ export function Embed({ target: given, alt, on }: { target: string; alt: string;
       here = false;
     };
   }, [target, on.source, web]);
-  if (web) return <a class="wl" title={target} onClick={() => on.web(target)}>{alt || 'Bild im Internet, zum Öffnen anklicken'}</a>;
+  if (web) return <Go title={target} run={() => on.web(target)}>{alt || 'Bild im Internet, zum Öffnen anklicken'}</Go>;
   if (path === undefined) return <span data-wait />;
   if (path === null) return <span class="lost"><Icon n="clip" small />{target} fehlt</span>;
   const width = /^\d{1,4}(x\d{1,4})?$/.test(alt) ? parseInt(alt, 10) : undefined;
@@ -68,7 +73,7 @@ export function Embed({ target: given, alt, on }: { target: string; alt: string;
       );
     }
     case 'note':
-      return <a class="wl" onClick={() => on.link(target, '')}>{alt || target}</a>;
+      return <Go run={() => on.link(target, '')}>{alt || target}</Go>;
     default:
       return <button type="button" class="filechip" onClick={() => on.file(path)}><Icon n="clip" small />{path.slice(path.lastIndexOf('/') + 1)}</button>;
   }
@@ -93,9 +98,9 @@ export function Inlines({ c, on }: { c: Inline[]; on: ReadActions }): preact.JSX
           case 'math':
             return <code>{x.s}</code>;
           case 'link':
-            return <a class="wl" title={x.href} onClick={() => (isWeb(x.href) ? on.web(x.href) : on.link(decode(x.href), ''))}>{x.c.length ? <Inlines c={x.c} on={on} /> : x.href}</a>;
+            return <Go title={x.href} run={() => (isWeb(x.href) ? on.web(x.href) : on.link(decode(x.href), ''))}>{x.c.length ? <Inlines c={x.c} on={on} /> : x.href}</Go>;
           case 'wiki':
-            return <a class="wl" onClick={() => on.link(x.target, x.subpath)}>{wikiLabel(x)}</a>;
+            return <Go run={() => on.link(x.target, x.subpath)}>{wikiLabel(x)}</Go>;
           case 'embed':
             return <Embed target={embedTarget(x.target, x.subpath)} alt={x.display ?? ''} on={on} />;
           case 'image':

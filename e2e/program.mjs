@@ -31,7 +31,7 @@ export const filesIn = (dir) => readdirSync(dir, { withFileTypes: true, recursiv
 
 /** Messages of the page and the program that nobody expects. A test machine without a screen has no graphics card. */
 export const problems = [];
-const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
+const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|kAtomsToCache|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
 const note = (text) => text.split('\n').forEach((l) => l.trim() && !EXPECTED.test(l) && problems.push(l.trim()));
 
 export let app;

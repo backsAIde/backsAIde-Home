@@ -261,9 +261,7 @@ export function convertRoam(f: SourceFile, pages: RoamPage[]): Expanded {
     for (const b of bs as RoamBlock[]) {
       if (!b || typeof b !== 'object' || typeof b.string !== 'string') continue;
       const text = line(b.string).split('\n');
-      const todo = /^\[( |x)\] /.exec(text[0] ?? '');
-      const first = todo ? `- ${text[0]}` : `- ${text[0]}`;
-      out.push(`${'  '.repeat(depth)}${first}`);
+      out.push(`${'  '.repeat(depth)}- ${text[0]}`);
       for (const extra of text.slice(1)) out.push(`${'  '.repeat(depth + 1)}${extra}`);
       render(b.children, depth + 1, out);
     }
@@ -383,7 +381,7 @@ export function convertJex(f: SourceFile): Expanded {
     const title = (nl < 0 ? content : content.slice(0, nl)).trim();
     const body = nl < 0 ? '' : content.slice(nl + 1).replace(/^\n/, '');
     const t = (v: string | undefined): number | undefined => (v ? isoMs(v) : undefined);
-    items.set(meta.id, { id: meta.id, type: Number(meta.type_), parent: meta.parent_id ?? '', title, body, created: t(meta.created_time), updated: t(meta.updated_time), ext: meta.file_extension, mime: meta.mime, fileTitle: nl < 0 ? title : title });
+    items.set(meta.id, { id: meta.id, type: Number(meta.type_), parent: meta.parent_id ?? '', title, body, created: t(meta.created_time), updated: t(meta.updated_time), ext: meta.file_extension, mime: meta.mime, fileTitle: title });
   }
   const names = new Names();
   const book = safeName(stripExt(baseOf(f.path)), 'Joplin');

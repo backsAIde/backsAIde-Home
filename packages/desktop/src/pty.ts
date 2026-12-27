@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import type { IPty } from 'node-pty';
 import type { Pty, SpawnPty } from '@backsaide/service';
 
@@ -45,7 +46,7 @@ export const terminals =
           }
         };
         // What the agent has started ends with it.
-        if (process.platform === 'win32') execFile('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }, end);
+        if (process.platform === 'win32') execFile(join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'taskkill.exe'), ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }, end);
         else end();
       },
     };

@@ -35,3 +35,4 @@ dt { font-weight: 650; } dd { margin: 4px 0 0; color: var(--tx2); }
 .wide { overflow-x: auto; } table { border-collapse: collapse; width: 100%; } th, td { padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } tbody th { font-weight: 400; }
 footer { padding-block: 32px 48px; border-top: 1px solid var(--line); color: var(--tx2); font-size: 15px; } footer h2 { font-size: 17px; margin-bottom: 6px; }
 .skip { position: absolute; left: -999px; } .skip:focus { left: 16px; top: 12px; padding: 8px 14px; background: var(--bg); }
+@media (max-width: 560px) { th, td { padding-right: 8px; font-size: 14px; } nav a { padding: 6px 7px; } }

@@ -163,7 +163,8 @@ export function Term({ id, look, front }: { id: string; look: TerminalLook; fron
     else begin();
     return () => {
       cancelAnimationFrame(frame);
-      h.atEnd = h.term.buffer.active.viewportY >= h.term.buffer.active.baseY;
+      // Closed for good it has nothing left to look at.
+      if (held.get(id) === h) h.atEnd = h.term.buffer.active.viewportY >= h.term.buffer.active.baseY;
       clearTimeout(soon);
       watch.disconnect();
       h.box.remove();

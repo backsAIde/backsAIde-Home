@@ -19,7 +19,7 @@ export const TEXTS = {
     ],
     download: 'Herunterladen', version: 'Version {v} Beta, kostenlos unter der AGPL 3.0.', sums: 'Prüfsummen', all: 'Alle Dateien und Handbücher', book: 'Handbuch (PDF)', bookFile: 'backsAIde-Home-{v}-Handbuch.pdf',
     systems: [
-      ['Windows 10 und 11', 'x64', [['Installer', windows]], 'Zeigt Windows „Der Computer wurde durch Windows geschützt“, vergleiche die Prüfsumme und wähle „Weitere Informationen“, „Trotzdem ausführen“. Mit Smart App Control startet das Programm nicht.'],
+      ['Windows 10 und 11', 'x64', [['Für Windows laden', windows]], 'Zeigt Windows „Der Computer wurde durch Windows geschützt“, vergleiche die Prüfsumme und wähle „Weitere Informationen“, „Trotzdem ausführen“. Mit Smart App Control startet das Programm nicht.'],
       ['Linux', 'x64', [['Ubuntu, Debian (.deb)', files.deb], ['Andere (.AppImage)', files.appimage]], 'Das .deb installierst du mit „sudo apt install ./Datei.deb“. Das AppImage machst du ausführbar.'],
       ['macOS', '', [['Apple-Chip', files.arm], ['Intel', files.intel]], 'macOS lehnt den ersten Start ab. Öffne Systemeinstellungen, Datenschutz und Sicherheit, und wähle „Dennoch öffnen“.'],
     ],
@@ -51,7 +51,7 @@ export const TEXTS = {
     ],
     download: 'Download', version: 'Version {v} beta, free under the AGPL 3.0.', sums: 'Checksums', all: 'All files and handbooks', book: 'Handbook (PDF)', bookFile: 'backsAIde-Home-{v}-Handbook.pdf',
     systems: [
-      ['Windows 10 and 11', 'x64', [['Installer', windows]], 'If Windows says “Windows protected your PC”, compare the checksum and choose “More info”, “Run anyway”. With Smart App Control the program does not start.'],
+      ['Windows 10 and 11', 'x64', [['Get it for Windows', windows]], 'If Windows says “Windows protected your PC”, compare the checksum and choose “More info”, “Run anyway”. With Smart App Control the program does not start.'],
       ['Linux', 'x64', [['Ubuntu, Debian (.deb)', files.deb], ['Others (.AppImage)', files.appimage]], 'Install the .deb with “sudo apt install ./file.deb”. Make the AppImage executable.'],
       ['macOS', '', [['Apple chip', files.arm], ['Intel', files.intel]], 'macOS refuses the first start. Open System Settings, Privacy & Security, and choose “Open Anyway”.'],
     ],
@@ -83,7 +83,7 @@ export const TEXTS = {
     ],
     download: 'Télécharger', version: 'Version {v} bêta, gratuite sous AGPL 3.0.', sums: 'Sommes de contrôle', all: 'Tous les fichiers et manuels', book: 'Manuel (PDF, anglais)', bookFile: 'backsAIde-Home-{v}-Handbook.pdf',
     systems: [
-      ['Windows 10 et 11', 'x64', [['Installateur', windows]], 'Si Windows affiche « Windows a protégé votre ordinateur », compare la somme de contrôle et choisis « Informations complémentaires », « Exécuter quand même ». Avec Smart App Control, le programme ne démarre pas.'],
+      ['Windows 10 et 11', 'x64', [['Télécharger pour Windows', windows]], 'Si Windows affiche « Windows a protégé votre ordinateur », compare la somme de contrôle et choisis « Informations complémentaires », « Exécuter quand même ». Avec Smart App Control, le programme ne démarre pas.'],
       ['Linux', 'x64', [['Ubuntu, Debian (.deb)', files.deb], ['Autres (.AppImage)', files.appimage]], 'Installe le .deb avec « sudo apt install ./fichier.deb ». Rends l’AppImage exécutable.'],
       ['macOS', '', [['Puce Apple', files.arm], ['Intel', files.intel]], 'macOS refuse le premier lancement. Ouvre Réglages Système, Confidentialité et sécurité, et choisis « Ouvrir quand même ».'],
     ],
@@ -115,7 +115,7 @@ export const TEXTS = {
     ],
     download: 'Descargar', version: 'Versión {v} beta, gratis bajo la AGPL 3.0.', sums: 'Sumas de comprobación', all: 'Todos los archivos y manuales', book: 'Manual (PDF, inglés)', bookFile: 'backsAIde-Home-{v}-Handbook.pdf',
     systems: [
-      ['Windows 10 y 11', 'x64', [['Instalador', windows]], 'Si Windows muestra «Windows protegió su PC», compara la suma de comprobación y elige «Más información», «Ejecutar de todas formas». Con Smart App Control el programa no se abre.'],
+      ['Windows 10 y 11', 'x64', [['Descargar para Windows', windows]], 'Si Windows muestra «Windows protegió su PC», compara la suma de comprobación y elige «Más información», «Ejecutar de todas formas». Con Smart App Control el programa no se abre.'],
       ['Linux', 'x64', [['Ubuntu, Debian (.deb)', files.deb], ['Otros (.AppImage)', files.appimage]], 'Instala el .deb con «sudo apt install ./archivo.deb». Haz ejecutable el AppImage.'],
       ['macOS', '', [['Chip de Apple', files.arm], ['Intel', files.intel]], 'macOS rechaza el primer inicio. Abre Ajustes del Sistema, Privacidad y seguridad, y elige «Abrir igualmente».'],
     ],

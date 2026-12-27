@@ -34,6 +34,8 @@ ${Object.keys(TEXTS).map((x) => `<link rel="alternate" hreflang="${x}" href="${S
 <meta property="og:title" content="${esc(t.title)}">
 <meta property="og:description" content="${esc(t.lead)}">
 <meta property="og:url" content="${SITE}${path(l)}">
+<meta property="og:image" content="${SITE}bilder/teilen-${l}.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="${up}symbol.png" type="image/png">
 <link rel="stylesheet" href="${up}seite.css">

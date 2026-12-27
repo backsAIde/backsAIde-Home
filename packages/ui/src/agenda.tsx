@@ -16,7 +16,7 @@ const plus = (n: number): string => {
   return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 };
 const short = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-const shortYear = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
+const shortYear = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 export function dayName(day: string): string {
   if (day === plus(0)) return 'Heute';
   if (day === plus(1)) return 'Morgen';

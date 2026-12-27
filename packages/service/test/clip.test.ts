@@ -64,6 +64,7 @@ test('pictures lose the link around them, links become one line', async () => {
   assert.equal(smooth('- [ ] offen\n- [x] fertig [y](z)\n\n[^1]: Fuß'), '- [ ] offen\n- [x] fertig [y](z)\n\n[^1]: Fuß');
   const t = Date.now();
   smooth('['.repeat(50_000) + '![](('.repeat(20_000));
+  for (const blank of [' ', '\n']) smooth(`[\n${blank.repeat(200_000)}`);
   assert.ok(Date.now() - t < 2000, 'a page made to be slow is not');
   assert.equal(await withPictures(web({ 'https://e.org/a_(b).jpg': { body: PNG } }), { url: 'https://e.org/', markdown: '[![x](/a_(b).jpg)](/gross)' }, async (n) => n), '![[a_(b).png]]');
 });
