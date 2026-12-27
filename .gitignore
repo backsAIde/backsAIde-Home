@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-web/
+dist-test/
+out/
+*.log
+.env*
+site/dist/

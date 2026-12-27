@@ -1,0 +1,26 @@
+{
+  "name": {
+    "message": "backsAIde Home: collect web pages"
+  },
+  "what": {
+    "message": "Saves the open web page as a note in backsAIde Home on this computer."
+  },
+  "collect": {
+    "message": "Collect in backsAIde Home"
+  },
+  "busy": {
+    "message": "Collecting …"
+  },
+  "closed": {
+    "message": "The browser does not release this page."
+  },
+  "away": {
+    "message": "backsAIde Home cannot be reached. Is it running, and is the browser extension switched on there?"
+  },
+  "done": {
+    "message": "Collected:"
+  },
+  "failed": {
+    "message": "That did not work."
+  }
+}

@@ -1,0 +1,1 @@
+{ "extends": "../tsconfig.json", "compilerOptions": { "rootDir": ".", "outDir": "../dist-test", "types": ["node"], "allowImportingTsExtensions": false }, "include": ["."], "references": [{ "path": ".." }, { "path": "../../core" }, { "path": "../../service" }] }

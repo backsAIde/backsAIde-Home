@@ -1,0 +1,1 @@
+{"name":"@backsaide/desktop","version":"0.1.0","private":true,"license":"AGPL-3.0-or-later","type":"module","dependencies":{"@backsaide/service":"*","node-pty":"1.1.0"},"devDependencies":{"electron":"45.8.2","electron-builder":"26.18.0"},"types":"dist/src/index.d.ts","exports":{".":{"types":"./dist/src/index.d.ts","default":"./dist/src/index.js"}}}

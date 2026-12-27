@@ -1,0 +1,93 @@
+# Builds the packages for all systems, installs each the way a person would, starts it, and on a tag puts them into a draft.
+name: Pakete
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, build: --win }
+          - { os: ubuntu-24.04, build: --linux }
+          - { os: macos-15, build: --mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.build }} --publish never
+      - name: Unter Windows installieren und starten
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item out/backsAIde-Home-Setup-*.exe
+          Start-Process $setup -ArgumentList '/S' -Wait
+          node scripts/probe-install.mjs "$env:LOCALAPPDATA\Programs\backsaide-home\backsAIde Home.exe"
+      - name: Unter Linux installieren und starten
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./out/*.deb
+          xvfb-run -a node scripts/probe-install.mjs "/opt/backsAIde Home/backsaide-home"
+          sudo apt-get install -y libfuse2t64
+          chmod +x out/*.AppImage
+          xvfb-run -a node scripts/probe-install.mjs "$(ls "$PWD"/out/*.AppImage)" de
+      - name: Auf dem Mac starten
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/bild out/*-Mac-arm64.dmg
+          cp -R "/tmp/bild/backsAIde Home.app" /Applications/
+          codesign --verify --deep --strict --verbose=2 "/Applications/backsAIde Home.app"
+          node scripts/probe-install.mjs "/Applications/backsAIde Home.app/Contents/MacOS/backsAIde Home"
+          hdiutil detach /tmp/bild
+          hdiutil attach -nobrowse -mountpoint /tmp/bild out/*-Mac-x64.dmg
+          codesign --verify --deep --strict --verbose=2 "/tmp/bild/backsAIde Home.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pakete-${{ runner.os }}
+          path: |
+            out/*.exe
+            out/*.deb
+            out/*.AppImage
+            out/*.dmg
+          if-no-files-found: error
+          retention-days: 5
+  # Apart from the building: what npm installs there must not be able to vouch for a package.
+  nachweis:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: bauen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: pakete, merge-multiple: true }
+      - uses: actions/attest-build-provenance@v4
+        with: { subject-path: 'pakete/*' }
+  entwurf:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [bauen, nachweis]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: pakete, merge-multiple: true }
+      - name: Prüfsummen und Entwurf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd pakete
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * --draft --prerelease --title "backsAIde Home ${GITHUB_REF_NAME#v} Beta" --notes-file "../docs/release/${GITHUB_REF_NAME#v}.md"

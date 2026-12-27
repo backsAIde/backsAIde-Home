@@ -1,0 +1,24 @@
+# Publishes the project page (site/) on GitHub Pages.
+name: Seite
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'package.json', '.github/workflows/seite.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: seite, cancel-in-progress: true }
+jobs:
+  seite:
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: '${{ steps.p.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: node site/build.mjs
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site/dist }
+      - id: p
+        uses: actions/deploy-pages@v5

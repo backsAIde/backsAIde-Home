@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schnellnotiz</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="qn">
+<form id="f">
+<textarea id="t" aria-label="Schnellnotiz" placeholder="Was willst du festhalten?" maxlength="100000"></textarea>
+<div class="qb">
+<label class="tick"><input type="checkbox" id="a">Als Aufgabe</label>
+<span id="m" role="status"></span>
+<button type="button" class="btn line" id="v" hidden>Sprechen</button>
+<button type="button" class="btn line" id="x">Schließen</button>
+<button type="submit" class="btn pri" title="Speichern (Strg Eingabe)">Speichern</button>
+</div>
+</form>
+<script src="schnell.js" type="module"></script>
+</body>
+</html>

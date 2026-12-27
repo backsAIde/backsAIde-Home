@@ -1,0 +1,26 @@
+{
+  "name": {
+    "message": "backsAIde Home: Webseiten sammeln"
+  },
+  "what": {
+    "message": "Legt die offene Webseite als Notiz in backsAIde Home auf diesem Rechner ab."
+  },
+  "collect": {
+    "message": "In backsAIde Home sammeln"
+  },
+  "busy": {
+    "message": "Wird gesammelt …"
+  },
+  "closed": {
+    "message": "Diese Seite gibt der Browser nicht her."
+  },
+  "away": {
+    "message": "backsAIde Home ist nicht erreichbar. Läuft es, und ist die Browser-Erweiterung dort eingeschaltet?"
+  },
+  "done": {
+    "message": "Gesammelt:"
+  },
+  "failed": {
+    "message": "Das hat nicht geklappt."
+  }
+}

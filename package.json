@@ -1,0 +1,47 @@
+{
+  "name": "backsaide-home",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "description": "backsAIde Home: notes on your own computer, open to the AI agents you choose",
+  "license": "AGPL-3.0-or-later",
+  "author": "Timo Kaepplinger",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "lint": "eslint packages",
+    "test": "node --import ./scripts/test-register.mjs --test --test-force-exit --test-timeout=60000 \"packages/*/test/**/*.test.ts\"",
+    "build": "tsc -b && node scripts/build.mjs",
+    "installer": "npm run build && electron-builder --win --publish never",
+    "e2e": "npm run build && node scripts/e2e.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run e2e"
+  },
+  "devDependencies": {
+    "@types/mailparser": "3.9.0",
+    "@types/node": "^26.6.6",
+    "@types/nodemailer": "8.0.2",
+    "@types/sanitize-html": "2.16.2",
+    "@types/smtp-server": "3.5.13",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "eslint": "^10.14.0",
+    "hoodiecrow-imap": "3.3.1",
+    "smtp-server": "3.21.7",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  },
+  "dependencies": {
+    "yjs": "13.6.33"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "12.0.0"
+    }
+  }
+}

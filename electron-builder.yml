@@ -1,0 +1,86 @@
+appId: de.backsaide.home
+productName: backsAIde Home
+copyright: Copyright (C) 2026 Timo Kaepplinger, AGPL-3.0-or-later
+electronVersion: 45.8.2
+directories:
+  app: dist/app
+  buildResources: packages/desktop/build
+  output: out
+files:
+  - "**/*"
+  - "!**/node_modules/**"
+extraResources:
+  - from: dist/app/LIZENZEN.txt
+    to: LIZENZEN.txt
+  - from: LICENSE.txt
+    to: LICENSE.txt
+  # A real folder: the browser loads it from there.
+  - from: packages/extension
+    to: browser-erweiterung
+asar: true
+# Native parts can only be loaded from a real file.
+asarUnpack:
+  - "pty/prebuilds/**"
+  - "pty/build/**"
+npmRebuild: false
+nodeGypRebuild: false
+electronLanguages: [de, en-US, en-GB, en, fr, es, es-419]
+publish: null
+# The installed program runs only what is in its archive and takes no orders from the command line of Node.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: packages/desktop/build/icon.ico
+nsis:
+  # One click, only for this Windows user, no administrator. An update installs over it; notes and settings stay.
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  packElevateHelper: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: backsAIde Home
+  # The one of the system, English where it is another.
+  multiLanguageInstaller: true
+  installerLanguages: [en_US, de_DE, fr_FR, es_ES]
+  artifactName: backsAIde-Home-Setup-${version}.${ext}
+linux:
+  target:
+    - { target: deb, arch: [x64] }
+    - { target: AppImage, arch: [x64] }
+  icon: packages/desktop/build/icon.png
+  category: Office
+  executableName: backsaide-home
+  maintainer: Timo Kaepplinger <info@backsaide.de>
+  synopsis: Notes on your own computer, open to the AI agents you choose
+  description: Notes as plain Markdown files in a folder of your own, without an account and without a server. Beta.
+  artifactName: backsAIde-Home-${version}-Linux-${arch}.${ext}
+  desktop:
+    entry:
+      StartupWMClass: backsaide-home
+      Comment[de]: Notizen auf dem eigenen Rechner
+# Otherwise the entry in the menu would switch the sandbox of Chromium off for everybody.
+appImage:
+  executableArgs: []
+mac:
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+  icon: packages/desktop/build/icon.png
+  category: public.app-category.productivity
+  # Signed without a certificate of Apple: sealed, so that macOS can offer to open it, but by nobody it knows.
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+  artifactName: backsAIde-Home-${version}-Mac-${arch}.${ext}
+  extendInfo:
+    NSMicrophoneUsageDescription: Für Sprachnotizen und Sprachbefehle, erst auf deinen Klick. / For voice notes and spoken commands, only when you ask for it.
+dmg:
+  sign: false

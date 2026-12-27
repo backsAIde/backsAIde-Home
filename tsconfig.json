@@ -1,0 +1,1 @@
+{ "files": [], "references": [{ "path": "packages/core" }, { "path": "packages/importer" }, { "path": "packages/service" }, { "path": "packages/desktop" }, { "path": "packages/ui" }, { "path": "packages/ui/test" }] }

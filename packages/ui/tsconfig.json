@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "rootDir": ".", "outDir": "dist", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": [], "jsx": "react-jsx", "jsxImportSource": "preact" }, "include": ["src"], "references": [{ "path": "../core" }, { "path": "../service" }, { "path": "../desktop" }] }

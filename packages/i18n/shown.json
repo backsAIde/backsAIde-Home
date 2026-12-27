@@ -1,0 +1,118 @@
+{
+ "ui/agent": [
+  "bereit",
+  "arbeitet",
+  "beendet",
+  "ruht",
+  "niedrig",
+  "mittel",
+  "hoch",
+  "höchste"
+ ],
+ "ui/agent-settings": [
+  "fast ",
+  "verbunden{0}"
+ ],
+ "ui/agent-today": [
+  "von",
+  "neu",
+  " vom {0}"
+ ],
+ "ui/agent-jobs": [
+  "{0} entfernen"
+ ],
+ "ui/agenda": [
+  "wichtig",
+  "{0} erledigt",
+  " bis {0}"
+ ],
+ "ui/board": [
+  "{0} erledigt"
+ ],
+ "ui/approvals": [
+  "und",
+  "unverändert"
+ ],
+ "ui/ask-all": [
+  "starten",
+  "{0} fragen"
+ ],
+ "ui/backup": [
+  "zurückholen",
+  ", {0} frei"
+ ],
+ "ui/format": [
+  "heute",
+  "morgen",
+  "vor {0} {1}",
+  "heute, {0}",
+  "gestern, {0}",
+  "{0} um {1} Uhr",
+  "am {0}",
+  "Minute",
+  "Minuten"
+ ],
+ "ui/mail-store": [
+  "wird",
+  "werden",
+  "lässt",
+  "lassen"
+ ],
+ "ui/note-actions": [
+  "wird",
+  "werden",
+  "#{0} umbenennen",
+  " und {0}"
+ ],
+ "ui/mail": [
+  "ausgewählt",
+  " und {0} weitere"
+ ],
+ "ui/settings": [
+  " und {0} weitere",
+  " {0} gelesen."
+ ],
+ "ui/note": [
+  "geändert"
+ ],
+ "ui/words": [
+  "weiteres",
+  "weitere"
+ ],
+ "ui/overview": [
+  " · {0} offen"
+ ],
+ "ui/app": [
+  "{0} offen{1}"
+ ],
+ "ui/letter": [
+  "{0} schrieb {1}:"
+ ],
+ "ui/pinnwand": [
+  "{0} entfernt.",
+  "fehlt"
+ ],
+ "ui/read": [
+  "fehlt"
+ ],
+ "ui/commands": [
+  "einstellung {0}",
+  "notiz {0}"
+ ],
+ "service/agenda": [
+  "\nund {0} mehr"
+ ],
+ "service/agents/agents": [
+  "{0} installieren"
+ ],
+ "service/agents/tools": [
+  "{0} installieren",
+  "ja",
+  "nein",
+  ", verbunden",
+  "installiert{0}"
+ ],
+ "service/mail/service": [
+  "{0} (Teil {1} von {2})"
+ ]
+}

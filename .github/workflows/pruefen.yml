@@ -1,0 +1,47 @@
+# Checks the program on all three systems: types, style, tests, and clicking through the finished program.
+name: Prüfen
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pruefen:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+        if: runner.os == 'Linux'
+      - run: npm test
+      - name: Klicktests
+        if: success() || failure()
+        shell: bash
+        env:
+          E2E_BILDER: ${{ runner.temp }}/bilder
+        run: |
+          npm run build
+          # A program of a test folder may not use the sandbox of Chromium on this machine; the installed one does.
+          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo apt-get update -q; sudo apt-get install -y -q gnome-keyring dbus-x11; X="xvfb-run -a"; fi
+          $X node scripts/e2e.mjs --neben=2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: bilder-${{ matrix.os }}
+          path: ${{ runner.temp }}/bilder
+          retention-days: 3

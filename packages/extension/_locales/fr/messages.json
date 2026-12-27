@@ -1,0 +1,26 @@
+{
+  "name": {
+    "message": "backsAIde Home : collecter des pages web"
+  },
+  "what": {
+    "message": "Enregistre la page web ouverte comme note dans backsAIde Home sur cet ordinateur."
+  },
+  "collect": {
+    "message": "Collecter dans backsAIde Home"
+  },
+  "busy": {
+    "message": "Collecte en cours …"
+  },
+  "closed": {
+    "message": "Le navigateur ne donne pas accès à cette page."
+  },
+  "away": {
+    "message": "backsAIde Home est injoignable. Est-il lancé, et l’extension de navigateur y est-elle activée ?"
+  },
+  "done": {
+    "message": "Collecté :"
+  },
+  "failed": {
+    "message": "Cela n’a pas fonctionné."
+  }
+}

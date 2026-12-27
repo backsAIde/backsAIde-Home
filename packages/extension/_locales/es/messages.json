@@ -1,0 +1,26 @@
+{
+  "name": {
+    "message": "backsAIde Home: guardar páginas web"
+  },
+  "what": {
+    "message": "Guarda la página web abierta como nota en backsAIde Home en este ordenador."
+  },
+  "collect": {
+    "message": "Guardar en backsAIde Home"
+  },
+  "busy": {
+    "message": "Guardando …"
+  },
+  "closed": {
+    "message": "El navegador no da acceso a esta página."
+  },
+  "away": {
+    "message": "No se puede conectar con backsAIde Home. ¿Está abierto y tiene activada la extensión del navegador?"
+  },
+  "done": {
+    "message": "Guardada:"
+  },
+  "failed": {
+    "message": "No ha funcionado."
+  }
+}
