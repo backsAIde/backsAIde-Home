@@ -1,5 +1,5 @@
 import {
-  addNode, boardId, bounds, connect, embedKindOf, facing, freePlace, isJsonCanvasPath, moveNodes, readBoard, removeItems, resizeNode, setEdge, setNode, sidePoint, titleOf, toBack, toFront, writeBoard,
+  addNode, boardId, bounds, connect, embedKindOf, facing, freePlace, isJsonCanvasPath, moveNodes, readBoard, removeItems, resizeNode, setEdge, setNode, sidePoint, snapMove, snapSize, titleOf, toBack, toFront, writeBoard,
   type BoardEdge, type BoardNode, type CanvasBoard, type Side,
 } from '@backsaide/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -30,6 +30,8 @@ const COLOURS = [['1', 'Rot'], ['2', 'Orange'], ['3', 'Gelb'], ['4', 'Grün'], [
 const CLICK = 4;
 const CARD = { width: 260, height: 120 };
 const FILE = { width: 340, height: 260 };
+/** So near an edge of another card draws, on the screen. */
+const REACH = 7;
 const ZOOM = { least: 0.1, most: 4 };
 /** Where each board was left, for as long as the window is open. */
 const views = new Map<string, View>();
@@ -73,7 +75,9 @@ function Line({ e, b, on, label }: { e: BoardEdge; b: CanvasBoard; on: boolean; 
 }
 
 /** A note on a board: its text, read when it comes into sight. */
-function NoteCard({ path, on }: { path: string; on: ReadActions }) {
+function NoteCard({ path }: { path: string }) {
+  // Its links and pictures are meant from where the note lies, not from the board.
+  const on = useMemo(() => actions(path), [path]);
   const n = useAsk(() => call('read', path).catch(() => null), [path, store.rev]);
   if (!n) return null;
   if (isJsonCanvasPath(path)) return <p class="muted">Pinnwand</p>;
@@ -88,7 +92,7 @@ function Content({ n, on, version }: { n: BoardNode; on: ReadActions; version: n
   if (n.type !== 'file' || !n.file) return <p class="muted">Diese Karte kennt backsAIde Home nicht. Sie bleibt, wie sie ist.</p>;
   if (lost) return <p class="lost"><Icon n="clip" small />{n.file} fehlt</p>;
   if (embedKindOf(n.file) === 'image') return <img src={`${fileUrl(n.file)}?v=${version}`} alt={titleOf(n.file)} draggable={false} onError={() => setLost(true)} />;
-  if (embedKindOf(n.file) === 'note' || isJsonCanvasPath(n.file)) return <NoteCard path={n.file} on={on} />;
+  if (embedKindOf(n.file) === 'note' || isJsonCanvasPath(n.file)) return <NoteCard path={n.file} />;
   return <Embed target={n.file} alt="" on={on} />;
 }
 
@@ -115,6 +119,8 @@ export function Pinnwand({ s }: { s: Session }) {
   const [wire, setWire] = useState<{ x: number; y: number } | null>(null);
   const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [version, setVersion] = useState(0);
+  /** Where a card stands in line with another one while it is moved. */
+  const [inLine, setInLine] = useState<{ x: number | null; y: number | null } | null>(null);
   const g = useRef<Gesture | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const on = useMemo(() => actions(s.path), [s.path]);
@@ -351,8 +357,16 @@ export function Pinnwand({ s }: { s: Session }) {
       if (a.t === 'move') select(a.ids);
     }
     if (a.t === 'pan') show({ ...a.view, x: a.view.x + dx, y: a.view.y + dy });
-    else if (a.t === 'move') setLive((x) => moveNodes(x, a.ids, dx / view.k, dy / view.k));
-    else if (a.t === 'size') setLive((x) => resizeNode(x, a.id, a.w + dx / view.k, a.h + dy / view.k));
+    // With Alt a card goes exactly where the hand leads it.
+    else if (a.t === 'move') {
+      const to = store.has('snap') && !e.altKey ? snapMove(parsed, a.ids, dx / view.k, dy / view.k, REACH / view.k) : { dx: dx / view.k, dy: dy / view.k, x: null, y: null };
+      setInLine(to);
+      setLive((x) => moveNodes(x, a.ids, to.dx, to.dy));
+    } else if (a.t === 'size') {
+      const to = store.has('snap') && !e.altKey ? snapSize(parsed, a.id, a.w + dx / view.k, a.h + dy / view.k, REACH / view.k) : { width: a.w + dx / view.k, height: a.h + dy / view.k, x: null, y: null };
+      setInLine(to);
+      setLive((x) => resizeNode(x, a.id, to.width, to.height));
+    }
     else if (a.t === 'link') setWire(spot(e.clientX, e.clientY));
     else {
       const [p, q] = [spot(a.x, a.y), spot(e.clientX, e.clientY)];
@@ -369,6 +383,7 @@ export function Pinnwand({ s }: { s: Session }) {
     setLive(null);
     setWire(null);
     setMark(null);
+    setInLine(null);
     if (!a || e.type === 'pointercancel') return;
     if (!a.moved) {
       if (a.t === 'move') select(a.add ? new Set(sel.has(a.id) ? [...sel].filter((x) => x !== a.id) : a.ids) : new Set([a.id]));
@@ -470,6 +485,8 @@ export function Pinnwand({ s }: { s: Session }) {
         {b.nodes.filter((n) => n.type !== 'group' && near(n)).map(node)}
         {mark && <i class="pwm" style={{ left: `${mark.x}px`, top: `${mark.y}px`, width: `${mark.w}px`, height: `${mark.h}px` }} />}
       </div>
+      {inLine && inLine.x !== null && <i class="pwi up" style={{ left: `${inLine.x * view.k + view.x}px` }} />}
+      {inLine && inLine.y !== null && <i class="pwi" style={{ top: `${inLine.y * view.k + view.y}px` }} />}
       {parsed.nodes.length === 0 && <p class="pwh">Doppelklick auf die Fläche legt eine Karte an.</p>}
       {sel.size > 0 && (
         <div class="pws" role="toolbar" aria-label="Auswahl">

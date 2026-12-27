@@ -82,6 +82,8 @@ function onKey(e: KeyboardEvent): void {
   if (e.target instanceof Element && e.target.closest('[data-keys]')) return;
   // Inside a terminal the keys belong to the agent.
   if (e.target instanceof Element && e.target.closest('.term') && !EVEN_THERE(name)) return;
+  // In the tree they mean what is chosen there.
+  if ((name === 'F2' || name === 'Delete' || name === 'Umschalt F10') && e.target instanceof Element && e.target.closest('.tree')) return;
   let run = always[name] ?? turn(name);
   if (store.mail && !store.overlay) run ??= mailKey(name, e);
   if (!store.overlay || OVER.has(name)) run ??= free[name] ?? commands().find((c) => c.keys === name)?.run;

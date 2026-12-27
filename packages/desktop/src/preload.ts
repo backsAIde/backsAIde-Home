@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Bridge } from './shared.js';
 
-const EVENTS = new Set(['vault', 'state', 'closing', 'mail', 'mailto', 'target', 'key', 'agents', 'term', 'open', 'modules', 'under', 'chosen', 'voice']);
+const EVENTS = new Set(['vault', 'state', 'closing', 'mail', 'mailto', 'target', 'key', 'agents', 'term', 'open', 'modules', 'under', 'chosen', 'voice', 'update']);
 
 const bridge: Bridge = {
   call: (name, ...args) => ipcRenderer.invoke('home:call', name, args),

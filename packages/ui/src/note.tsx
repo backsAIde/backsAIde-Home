@@ -1,23 +1,22 @@
-import { dirOf, isBoard, titleOf, parseFrontMatter, stripHeading, type PropertyValue, isJsonCanvasPath } from '@backsaide/core';
+import { dirOf, embedKindOf, isBoard, titleOf, parseFrontMatter, stripHeading, type PropertyValue, isJsonCanvasPath } from '@backsaide/core';
 import { memo } from 'preact/compat';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { actions } from './actions.js';
 import { Board } from './board.js';
-import { call } from './bridge.js';
+import { call, CallError } from './bridge.js';
 import { Editor } from './editor.js';
 import { folderText, many, plain, when } from './format.js';
 import { Icon, type IconName } from './icons.js';
-import { actionsOnNote, attachFiles, drawInto, toggleReading } from './note-actions.js';
+import { actionsOnNote, attachFiles, drawInto, linkAsk, toggleReading } from './note-actions.js';
 import type { Mark } from './outline.js';
 import { Menu, Seg } from './parts.js';
 import { Reading } from './read.js';
 import { Pinnwand } from './pinnwand.js';
 import type { Session } from './session.js';
 import { store, useAsk } from './store.js';
+import { TABLE } from './slash.js';
 import { speak } from './voice.js';
 import { tick } from './tasks.js';
-
-const TABLE = '\n| Spalte 1 | Spalte 2 |\n| --- | --- |\n|  |  |\n';
 
 function Title({ s }: { s: Session }) {
   const name = titleOf(s.path);
@@ -90,6 +89,58 @@ function Backlinks({ path }: { path: string }) {
         </button>
       ))}
     </section>
+  );
+}
+
+/** Makes a link of a name that stands in a text. */
+const linkUp = (note: string, m: { line: number; at: number; word: string }, to: string): void =>
+  store.run(async () => {
+    if ((await store.save()).length > 0) throw new CallError('busy', 'Eine offene Notiz ist noch nicht gespeichert.');
+    await call('linkName', note, { line: m.line, at: m.at, word: m.word }, to);
+  });
+
+/** Where this note leads, and names that stand somewhere without being a link. */
+function Around({ path }: { path: string }) {
+  const a = useAsk(() => call('around', path), [path, store.rev], 600);
+  const [open, set] = useState('');
+  useEffect(() => set(''), [path]);
+  if (!a) return null;
+  // Pictures and other files are in the note already.
+  const to = a.to.filter((l) => (l.path ? /\.(?:md|canvas)$/i.test(l.path) && l.path !== path : embedKindOf(l.target) === 'note'));
+  const names = a.here.length + a.there.length;
+  const turn = (id: string): void => set(open === id ? '' : id);
+  const row = (note: string, m: (typeof a.here)[number], target: string, title: string) => (
+    <div class="mnt">
+      <button type="button" class="blk" onClick={() => store.run(() => store.open(m.path))}><b>{title}</b> <small>{folderText(dirOf(m.path))}</small><span>{plain(m.text, []).text}</span></button>
+      <button type="button" class="btn line" aria-label={`„${m.word}“ verknüpfen`} onClick={() => linkUp(note, m, target)}>Verknüpfen</button>
+    </div>
+  );
+  return (
+    <>
+      {to.length > 0 && (
+        <section class="bl">
+          <button type="button" class="sth" aria-expanded={open === 'to'} onClick={() => turn('to')}><Icon n="down" small />{to.length === 1 ? 'Verweist auf eine Notiz' : `Verweist auf ${to.length} Notizen`}</button>
+          {open === 'to' && to.map((l) => (
+            <button type="button" class="blk" onClick={() => store.run(() => store.follow(l.target, '', path))}>
+              <b>{l.path ? titleOf(l.path) : l.target}</b> <small>{l.path ? folderText(dirOf(l.path)) : 'Gibt es noch nicht. Ein Klick legt sie an.'}</small>
+            </button>
+          ))}
+        </section>
+      )}
+      {names > 0 && (
+        <section class="bl">
+          <button type="button" class="sth" aria-expanded={open === 'names'} onClick={() => turn('names')}><Icon n="down" small />{names === 1 ? 'Eine Erwähnung ohne Link' : `${names} Erwähnungen ohne Link`}</button>
+          {open === 'names' && (
+            <>
+              {a.here.length > 0 && <h4>In dieser Notiz steht</h4>}
+              {a.here.map((m) => row(path, m, m.path, titleOf(m.path)))}
+              {a.there.length > 0 && <h4>Diese Notiz wird genannt in</h4>}
+              {a.there.map((m) => row(m.path, m, path, titleOf(m.path)))}
+            </>
+          )}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -182,13 +233,7 @@ function Tools({ s, board }: { s: Session; board: boolean }) {
   );
 }
 
-async function linkAsk(path: string): Promise<void> {
-  const l = store.listing ?? (await call('list'));
-  const to = await store.pick({ title: 'Notiz verknüpfen', hint: 'Notiz suchen', items: l.notes.map((n) => ({ id: n.path, name: n.folder ? `${n.title}  (${folderText(n.folder)})` : n.title })) });
-  if (to) store.editor?.insert(`[[${await call('linkText', to, path)}]]`);
-}
-
-const Read = memo(({ s, text }: { s: Session; text: string }) => {
+const Read = memo(({ s, text, folding }: { s: Session; text: string; folding: boolean; /** Drawn anew when it is switched. */ foot: boolean }) => {
   const on = useMemo(
     () => ({
       ...actions(s.path),
@@ -200,7 +245,7 @@ const Read = memo(({ s, text }: { s: Session; text: string }) => {
     }),
     [s, s.path],
   );
-  return <><Properties text={text} /><Reading text={text} on={on} /></>;
+  return <><Properties text={text} /><Reading key={s.path} text={text} on={on} folding={folding} /></>;
 });
 
 /** A board fills the whole area below its name. */
@@ -234,13 +279,23 @@ function TextView({ s }: { s: Session }) {
     const el = page.current;
     if (!el) return;
     el.scrollTop = 0;
-    const goto = (sub: string): void => {
-      const want = stripHeading(sub.slice(sub.lastIndexOf('#') + 1));
-      [...el.querySelectorAll<HTMLElement>('[data-h]')].find((h) => stripHeading(h.dataset.h ?? '') === want)?.scrollIntoView({ block: 'start' });
+    const arrows = (closed: boolean): HTMLElement[] => [...el.querySelectorAll<HTMLElement>(`.fb[aria-expanded=${!closed}]`)];
+    const to = (h: HTMLElement | undefined): void => {
+      if (!h?.closest('[hidden]')) return h?.scrollIntoView({ block: 'start' });
+      for (const b of arrows(true)) b.click();
+      setTimeout(() => h.scrollIntoView({ block: 'start' }), 30);
     };
-    const jump = (m: Mark): void => [...el.querySelectorAll<HTMLElement>('[data-h]')].filter((h) => stripHeading(h.dataset.h ?? '') === stripHeading(m.text))[m.nth]?.scrollIntoView({ block: 'start' });
+    const headsOf = (text: string): HTMLElement[] => [...el.querySelectorAll<HTMLElement>('[data-h]')].filter((h) => stripHeading(h.dataset.h ?? '') === text);
+    const goto = (sub: string): void => to(headsOf(stripHeading(sub.slice(sub.lastIndexOf('#') + 1)))[0]);
+    const jump = (m: Mark): void => to(headsOf(stripHeading(m.text))[m.nth]);
+    /** There is no cursor here, so „hier“ means the first arrow on the screen. */
+    const fold = (what: 'hier' | 'zu' | 'auf'): boolean => {
+      const all = what === 'hier' ? [...el.querySelectorAll<HTMLElement>('.fb')].filter((b) => b.getBoundingClientRect().top >= el.getBoundingClientRect().top).slice(0, 1) : arrows(what === 'auf');
+      for (const b of all) if (what === 'hier' || !b.closest('.fo .fb') || what === 'auf') b.click();
+      return all.length > 0;
+    };
     const nothing = (): void => undefined;
-    const handle = { insert: nothing, wrap: nothing, prefix: nothing, find: nothing, itemAt: () => null, goto, jump, focus: () => el.focus({ preventScroll: true }) };
+    const handle = { insert: nothing, wrap: nothing, prefix: nothing, find: nothing, itemAt: () => null, goto, jump, fold, focus: () => el.focus({ preventScroll: true }) };
     store.editor = handle;
     if (store.sub) goto(store.sub);
     store.sub = '';
@@ -249,7 +304,7 @@ function TextView({ s }: { s: Session }) {
     };
   }, [s, store.reading]);
   return (
-    <div class="page" ref={page} tabIndex={-1} style={{ '--ns': `${a?.noteSize ?? 16}px` }}>
+    <div class={`page${store.has('narrow') && !lanes ? ' narrow' : ''}${store.has('guides') ? ' guides' : ''}`} ref={page} tabIndex={-1} style={{ '--ns': `${a?.noteSize ?? 16}px` }}>
       <Trouble s={s} />
       {small ? (
         <button type="button" class="btn ic unfold" title="Kopf ausklappen" aria-label="Kopf ausklappen" onClick={() => store.setAppearance({ smallHead: false })}><Icon n="down" /></button>
@@ -264,8 +319,9 @@ function TextView({ s }: { s: Session }) {
         </header>
       )}
       <h1 class="ph1">{titleOf(s.path)}</h1>
-      {lanes ? <Board s={s} /> : store.reading ? <Read s={s} text={s.text} /> : <Editor key={s.path} s={s} page={page} />}
+      {lanes ? <Board s={s} /> : store.reading ? <Read s={s} text={s.text} folding={store.has('fold')} foot={store.has('footnotes')} /> : <Editor key={s.path} s={s} page={page} />}
       <Backlinks path={s.path} />
+      {store.has('outgoing') && <Around path={s.path} />}
       <Similar path={s.path} />
     </div>
   );

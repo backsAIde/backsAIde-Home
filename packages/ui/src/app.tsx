@@ -25,6 +25,7 @@ import { backupNow } from './note-actions.js';
 import { Outline } from './outline.js';
 import { Overview } from './overview.js';
 import { Dialogs, Menu, Pop } from './parts.js';
+import { Peek } from './peek.js';
 import { SpeechHelp } from './speech-help.js';
 import { Splitter } from './splitter.js';
 import { wear } from './tones.js';
@@ -35,6 +36,7 @@ import { talk, Talk } from './talk.js';
 import { speak, Voice } from './voice.js';
 import { Bin, Keywords } from './words.js';
 import { store, useStore } from './store.js';
+import { Tree } from './tree.js';
 
 const FRAME = { light: ['#FFFFFF', '#4E4E58'], dark: ['#1A1A1E', '#B4B4BE'] } as const;
 
@@ -86,6 +88,7 @@ function Bar() {
       <button type="button" class="tohome" aria-label="Zum Home-Bildschirm" title="Zum Home-Bildschirm" onClick={() => store.goHome()}><Logo /></button>
       <small class="beta">Beta</small>
       <nav class="places" aria-label="Bereiche">
+        {store.has('tree') && <Side icon="tree" name={store.treeShown ? 'Ordnerbaum ausblenden' : 'Ordnerbaum einblenden'} keys="Strg Umschalt E" on={store.treeShown} run={() => store.toggleTree()} />}
         <Side icon="files" name="Alle Notizen" keys="Strg O" on={o === 'notes' || (!store.covered && !o)} run={() => (store.covered ? store.show({ t: 'notes', q: '' }) : search())} />
         <Side icon="plus" name="Neue Notiz" keys="Strg N" run={() => store.run(() => store.create('', store.folder || null))} />
         <Side icon="mic" name={o === 'voice' ? 'Aufnahme beenden' : 'Sprachnotiz'} keys="Strg Umschalt S" on={o === 'voice'} run={() => store.run(speak)} />
@@ -101,7 +104,7 @@ function Bar() {
         {n && <button type="button" class="btn ic" aria-label="Notiz schließen" title="Notiz schließen" onClick={() => store.leave()}><Icon n="x" small /></button>}
       </div>
       {store.covered && <button type="button" class="search" aria-label="Suchen oder Funktion eingeben" title="Suchen oder Funktion eingeben (Strg K)" onClick={search}><Icon n="search" small /><span>Suchen oder Funktion eingeben</span><kbd>Strg K</kbd></button>}
-      {n && <button type="button" class="btn ic" aria-label="Verlauf der Notiz" title="Verlauf der Notiz" onClick={() => store.show({ t: 'history' })}><Icon n="hist" /></button>}
+      {n && <span class="roomy"><button type="button" class="btn ic" aria-label="Verlauf der Notiz" title="Verlauf der Notiz" onClick={() => store.show({ t: 'history' })}><Icon n="hist" /></button></span>}
       <Side icon="talk" name="Mit der Stimme steuern" keys="F8" on={o === 'talk'} run={() => store.run(talk)} />
       <AgentButton />
       {some(3, all.length)}
@@ -170,6 +173,7 @@ function Status() {
       {n && (bad || n.state !== 'saved' || open.length === 0) && <span class={bad ? 'g w' : 'g'}><Icon n={bad ? 'warn' : n.state === 'saved' ? 'check' : 'pen'} small />{SAVE[n.state]}</span>}
       <button type="button" class={trouble ? 'g w' : 'g'} title={b?.lastError ?? b?.place ?? ''} onClick={() => store.show({ t: 'settings', at: 'sicherung' })}><Icon n={trouble ? 'warn' : 'hdd'} small />{text}</button>
       {agents.running + agents.waiting > 0 && <button type="button" class={agents.waiting > 0 ? 'g w' : 'g'} onClick={agent}><Icon n="agent" small />{open.length > 0 ? `${many(open.length, 'Freigabe', 'Freigaben')} offen${open[0]?.note ? `: ${titleOf(open[0].note)}` : ''}` : agents.waiting > 0 ? 'Ein Agent wartet auf dich' : many(agents.running, 'Agent arbeitet', 'Agenten arbeiten')}</button>}
+      {(store.update?.state === 'neu' || store.update?.state === 'bereit') && <button type="button" class="g new" onClick={() => store.show({ t: 'settings', at: 'ueber' })}><Icon n="down" small />{`Neue Version ${store.update.version}`}</button>}
       {store.target && <span class="to">{store.target}</span>}
       <span class="r">
         {n && !isJsonCanvasPath(n.path) && !store.reading && <Place />}
@@ -248,14 +252,18 @@ function Desktop() {
   return (
     <div class="app">
       <Bar />
+      <div class="mid">
+      {store.treeShown && <Tree key={store.home?.vault?.path} />}
       <main class={store.agent && store.note && !store.agentFull ? 'main both' : 'main'} style={{ '--split': store.home?.settings.appearance.split ?? 42 }}>
         {store.mail ? <MailView /> : store.note ? !(store.agent && store.agentFull) && <div class="upper"><NoteView s={store.note} /></div> : !store.agent && <Overview key={store.fresh} start={o?.t === 'notes' ? o.q : ''} close={null} />}
         {store.agent && <AgentView />}
         {store.agent && store.note && !store.agentFull && !store.mail && <Splitter label="Höhe der Notiz und der Agenten" value={store.home?.settings.appearance.split ?? 42} usual={42} set={(split) => store.setAppearance({ split })} />}
       </main>
+      </div>
       <ApprovalBar />
       <Status />
       <Over />
+      <Peek />
       <ApprovalLook />
     </div>
   );

@@ -39,7 +39,51 @@ export interface QuickSettings {
   to: 'tag' | 'neu';
 }
 
+export const OPENS = ['zuletzt', 'schreiben', 'lesen'] as const;
+export const SORTS = ['name-asc', 'name-desc', 'mtime-desc', 'ctime-desc'] as const;
+
+/** What can be switched on and off on its own. Off means gone everywhere; no note is ever changed by a switch. */
+export interface Functions {
+  /** The folders beside the note. */
+  tree: boolean;
+  /** The beginning of a note when the mouse rests on a link to it. */
+  preview: boolean;
+  /** The menu that „/“ opens while writing. */
+  slash: boolean;
+  /** Taking a part out of a note, and putting two notes together. */
+  parts: boolean;
+  footnotes: boolean;
+  /** Where a note leads to, and names that stand without a link. */
+  outgoing: boolean;
+  /** Headings and lists can be folded. */
+  fold: boolean;
+  lineNumbers: boolean;
+  /** Lines in front of what is indented. */
+  guides: boolean;
+  /** The text does not use the whole width. */
+  narrow: boolean;
+  /** Cards of a board line up. */
+  snap: boolean;
+  /** Asks about files that only the deleted note uses. */
+  orphans: boolean;
+}
+
+/** The folders beside the note, for each vault. */
+export interface TreeState {
+  open: boolean;
+  width: number;
+  sort: (typeof SORTS)[number];
+  /** Folders that are unfolded. */
+  folders: string[];
+}
+export const treeDefaults = (): TreeState => ({ open: false, width: 260, sort: 'name-asc', folders: [] });
+
 export interface NoteSettings {
+  /** How a note opens: as the last one was, to write or to read. */
+  opens: (typeof OPENS)[number];
+  /** How `{{date}}` and `{{time}}` of a template are written. */
+  templateDate: string;
+  templateTime: string;
   attachments: string;
   newNotes: string;
   dailyFolder: string;
@@ -52,6 +96,12 @@ export interface NoteSettings {
   readFiles: boolean;
   /** Listens for the extension in the browser. */
   clipper: boolean;
+}
+
+export interface UpdateSettings {
+  /** Looks for a new version once a day. Off until the person switches it on. */
+  daily: boolean;
+  last: number;
 }
 
 export interface BackupSettings {
@@ -75,6 +125,7 @@ export interface BackupSettings {
 export interface PublicSettings {
   appearance: Appearance;
   notes: NoteSettings;
+  functions: Functions;
   backup: BackupSettings;
   /** Whether a start password is set. */
   password: boolean;
@@ -82,6 +133,7 @@ export interface PublicSettings {
   background: boolean;
   remind: RemindSettings;
   quick: QuickSettings;
+  updates: UpdateSettings;
 }
 
 export interface KnownVault {
@@ -100,6 +152,9 @@ export interface KnownVault {
   hidden?: string[];
   /** Colours of folders by their path. */
   folders?: Record<string, string>;
+  tree?: TreeState;
+  /** Folders the search, the keywords and the graph leave out. */
+  ignored?: string[];
 }
 
 /** What the file holds. `secrets` never leaves the service. */
@@ -107,6 +162,7 @@ export interface StoredSettings {
   version: 1;
   appearance: Appearance;
   notes: NoteSettings;
+  functions: Functions;
   backup: BackupSettings;
   background: boolean;
   remind: RemindSettings & {
@@ -114,6 +170,7 @@ export interface StoredSettings {
     seen: number;
   };
   quick: QuickSettings;
+  updates: UpdateSettings;
   vaults: KnownVault[];
   current: string | null;
   mail: MailAccount[];
@@ -133,11 +190,13 @@ export interface StoredSettings {
 export const defaults = (): StoredSettings => ({
   version: 1,
   appearance: { theme: 'system', colour: 'petrol', own: '#7d4fc4', split: SPLIT.split, pair: SPLIT.pair, noteSize: 16, smallHead: false, cards: true, again: true, foreignEar: false },
-  notes: { attachments: 'Anhänge', newNotes: '', dailyFolder: 'Tagesnotizen', dailyFormat: 'YYYY-MM-DD', dailyTemplate: '', templates: 'Vorlagen', relink: true, spellcheck: false, readFiles: true, clipper: false },
+  notes: { opens: 'zuletzt', templateDate: 'YYYY-MM-DD', templateTime: 'HH:mm', attachments: 'Anhänge', newNotes: '', dailyFolder: 'Tagesnotizen', dailyFormat: 'YYYY-MM-DD', dailyTemplate: '', templates: 'Vorlagen', relink: true, spellcheck: false, readFiles: true, clipper: false },
+  functions: { tree: true, preview: true, slash: true, parts: true, footnotes: true, outgoing: true, fold: false, lineNumbers: false, guides: false, narrow: false, snap: false, orphans: false },
   backup: { place: null, id: null, encrypted: true, every: 'tag', at: '20:00', days: ALL_DAYS, closed: false, lastOk: null, lastTry: null, lastError: null, later: 0 },
   background: false,
   remind: { on: true, before: 10, daily: false, at: '09:00', seen: 0 },
   quick: { keys: '', to: 'tag' },
+  updates: { daily: false, last: 0 },
   vaults: [],
   current: null,
   mail: [],
@@ -167,6 +226,10 @@ export const clampBefore = (n: number): number => (Number.isFinite(n) ? Math.min
 /** Keys for the whole computer. Two are held: Strg C alone would be taken from every other program. */
 export const keysOk = (s: string): boolean => /^(?:(?:Control|Alt|Shift|Super)\+){2,3}(?:[A-Z0-9]|Space)$|^(?:(?:Control|Alt|Shift|Super)\+){1,3}F\d{1,2}$/.test(s) && /Control|Alt|Super/.test(s);
 export const clampShare = (n: number): number => (Number.isFinite(n) ? Math.min(90, Math.max(10, Math.round(n * 10) / 10)) : 50);
+export const clampWidth = (n: number): number => (Number.isFinite(n) ? Math.min(560, Math.max(180, Math.round(n))) : 260);
+const names = (v: unknown, most: number): string[] => (Array.isArray(v) ? [...new Set(v.filter((p): p is string => typeof p === 'string' && p !== ''))].slice(0, most) : []);
+export const cleanTree = (t: TreeState): TreeState => ({ open: t.open, width: clampWidth(t.width), sort: pick(SORTS, t.sort, 'name-asc'), folders: names(t.folders, 5000) });
+export const cleanIgnored = (v: unknown): string[] => names(v, 200);
 export const clampSize = (n: number): number => (Number.isFinite(n) ? Math.min(28, Math.max(12, Math.round(n))) : 16);
 
 function parse(text: string): StoredSettings {
@@ -178,16 +241,19 @@ function parse(text: string): StoredSettings {
   const days = cleanDays(backup.days);
   const remind = adopt(d.remind, j.remind);
   const quick = adopt(d.quick, j.quick);
+  const notes = adopt(d.notes, j.notes);
   return {
     version: 1,
     appearance: { theme: pick(THEMES, appearance.theme, 'system'), colour: pick(COLOURS, appearance.colour, 'petrol'), own: colourOk(appearance.own) ? appearance.own : d.appearance.own, split: clampShare(appearance.split), pair: clampShare(appearance.pair), noteSize: clampSize(appearance.noteSize), smallHead: appearance.smallHead, cards: appearance.cards, again: appearance.again, foreignEar: appearance.foreignEar },
-    notes: adopt(d.notes, j.notes),
+    notes: { ...notes, opens: pick(OPENS, notes.opens, 'zuletzt') },
+    functions: adopt(d.functions, j.functions),
     backup: { ...backup, every: pick(EVERY, backup.every, 'tag'), at: timeOk(backup.at) ? backup.at : d.backup.at, days: days.length > 0 ? days : ALL_DAYS },
     background: j.background === true,
     remind: { ...remind, before: clampBefore(remind.before), at: timeOk(remind.at) ? remind.at : d.remind.at },
     quick: { keys: keysOk(quick.keys) ? quick.keys : '', to: pick(['tag', 'neu'], quick.to, 'tag') },
+    updates: adopt(d.updates, j.updates),
     vaults: Array.isArray(j.vaults)
-      ? j.vaults.filter((v) => typeof v?.path === 'string' && /^[0-9a-f]{32}$/.test(v.id)).map(({ id, path, pinned, name, colour, folders, bin, hidden, agents }) => ({
+      ? j.vaults.filter((v) => typeof v?.path === 'string' && /^[0-9a-f]{32}$/.test(v.id)).map(({ id, path, pinned, name, colour, folders, bin, hidden, agents, tree, ignored }) => ({
           id,
           path,
           pinned: Array.isArray(pinned) ? pinned.filter((p) => typeof p === 'string') : [],
@@ -196,6 +262,8 @@ function parse(text: string): StoredSettings {
           ...(typeof bin === 'object' && bin !== null ? { bin: Object.fromEntries(Object.entries(bin).filter(([, p]) => typeof p === 'string')) } : {}),
           ...(typeof agents === 'string' && agents ? { agents } : {}),
           ...(Array.isArray(hidden) ? { hidden: hidden.filter((w) => typeof w === 'string').slice(0, 2000) } : {}),
+          ...(typeof tree === 'object' && tree !== null ? { tree: cleanTree(adopt(treeDefaults(), tree)) } : {}),
+          ...(Array.isArray(ignored) ? { ignored: cleanIgnored(ignored) } : {}),
           ...(typeof folders === 'object' && folders !== null ? { folders: Object.fromEntries(Object.entries(folders).filter(([, c]) => colourOk(c))) } : {}),
         }))
       : [],
@@ -255,7 +323,7 @@ export class SettingsFile {
   }
 
   public(): PublicSettings {
-    const { appearance, notes, backup, background, remind, quick, secrets } = this.value;
-    return { appearance: { ...appearance }, notes: { ...notes }, backup: { ...backup }, password: secrets.password !== null, background, remind: { on: remind.on, before: remind.before, daily: remind.daily, at: remind.at }, quick: { ...quick } };
+    const { appearance, notes, functions, backup, background, remind, quick, updates, secrets } = this.value;
+    return { appearance: { ...appearance }, notes: { ...notes }, functions: { ...functions }, backup: { ...backup }, password: secrets.password !== null, background, remind: { on: remind.on, before: remind.before, daily: remind.daily, at: remind.at }, quick: { ...quick }, updates: { ...updates } };
   }
 }

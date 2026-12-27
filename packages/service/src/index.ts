@@ -11,7 +11,7 @@ export { BACKUP_FOLDER, BackupTarget, keepers, type BackupInfo, type BackupResul
 export { HomeError, type HomeErrorCode } from './errors.js';
 export { checkPath, markForeign } from './fsutil.js';
 export { History, type HistoryEntry } from './history.js';
-export { Home, RETRY_MS, type Area, type BinEntry, type HomeState, type Listing, type NoteCard, type OtherHit, type SecretBox } from './home.js';
+export { Home, RETRY_MS, type Around, type Area, type BinEntry, type HomeState, type Listing, type NoteCard, type OtherHit, type SecretBox } from './home.js';
 export { importInto, type ImportReport } from './import.js';
 export { MAIL_ACCOUNT_LIMIT, providerFor, type MailAccount, type MailAddress, type MailProvider, type MailServer } from './mail/accounts.js';
 export { mailPage } from './mail/html.js';
@@ -23,10 +23,11 @@ export { again, agenda, reminders, type Again, type Agenda, type AgendaEvent, ty
 export { MODULE_IDS, pieces, type ModuleId, type ModuleOptions, type ModuleState } from './modules.js';
 export { askDrives, fitPlaces, networkPath, sameDevice, systemDrive, type BackupPlace, type Drives } from './places.js';
 export { due, fixedTime, type Plan, type Planner } from './schedule.js';
-export { ALL_DAYS, COLOURS, EVERY, keysOk, THEMES, type Appearance, type BackupSettings, type NoteSettings, type PublicSettings, type QuickSettings } from './settings.js';
+export { ALL_DAYS, COLOURS, EVERY, keysOk, THEMES, type Appearance, type BackupSettings, type Functions, type NoteSettings, type TreeState, type PublicSettings, type QuickSettings } from './settings.js';
 export { Meaning, parts, type Embeds, type MeaningHit } from './meaning.js';
 export { atHome, webGet, type WebGet } from './web.js';
 export { CLIP_EXTENSION, CLIP_PORT, clipNote, decodePage, smooth, webAddress, withPictures, type ClipOptions, type PageText } from './clip.js';
+export { later, latest, RELEASES, signedSum, SOURCE, Updates, type Source, type UpdateState } from './update.js';
 export { Texts, wordsOf, type ReadText, type TextHit } from './texts.js';
 export { MAX_ATTACHMENT_BYTES, TRASH, Vault, type NoteText, type VaultChange, type VaultFile, type WriteResult } from './vault.js';
 export { dispatch, type Api, type ApiName } from './api.js';

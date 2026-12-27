@@ -1,9 +1,9 @@
-import { dirOf, isJsonCanvasPath, newBoard, titleOf } from '@backsaide/core';
+import { dirOf, isJsonCanvasPath, newBoard, sectionAt, takePart, titleOf } from '@backsaide/core';
 import { againAsk } from './agenda.js';
 import { call, CallError, desk } from './bridge.js';
 import type { Command } from './commands.js';
 import { embeds } from './editor.js';
-import { many, num } from './format.js';
+import { folderText, many, num, plain } from './format.js';
 import { mail } from './mail-store.js';
 import { store } from './store.js';
 
@@ -37,6 +37,59 @@ export const useTemplate = (path: string): void =>
     const t = await store.pick({ title: 'Vorlage einfügen', hint: 'Vorlage suchen', items: all.map((p) => ({ id: p, name: titleOf(p) })) });
     if (t) store.editor?.insert(await call('template', t, path));
   });
+
+export async function linkAsk(path: string): Promise<void> {
+  const to = await pickNote('Notiz verknüpfen', () => true);
+  if (to) store.editor?.insert(`[[${await call('linkText', to, path)}]]`);
+}
+
+async function pickNote(title: string, fits: (path: string) => boolean): Promise<string | null> {
+  const l = store.listing ?? (await call('list'));
+  return store.pick({ title, hint: 'Notiz suchen', items: l.notes.filter((n) => fits(n.path)).map((n) => ({ id: n.path, name: n.folder ? `${n.title}  (${folderText(n.folder)})` : n.title })) });
+}
+
+const stepBack = (step: string, then: string): (() => void) => () =>
+  store.run(async () => {
+    await store.save();
+    await call('stepBack', step);
+    store.say('Zurückgenommen.');
+    if (then) await store.open(then);
+  });
+
+/** What is chosen becomes a note of its own; without a choice it is the section the cursor is in. */
+export const splitAsk = (path: string): void =>
+  store.run(async () => {
+    const s = store.note;
+    const c = store.editor?.chosen?.();
+    if (!s || !c) return store.say('Zum Auslagern bitte zum Schreiben wechseln und den Text markieren.');
+    const before = s.text;
+    if (!(await s.flush())) throw new CallError('busy', 'Die Notiz ist noch nicht gespeichert.');
+    const section = c.from === c.to ? sectionAt(before, c.line) : null;
+    if (c.from === c.to && !section) return store.say('Markiere zuerst den Text, der eine eigene Notiz werden soll.');
+    const { from, to } = section ?? c;
+    const part = takePart(before, from, to, '');
+    if (!part) return store.say('Hier ist kein Text ausgewählt.');
+    const first = section?.title ?? part.text.split('\n').find((l) => l.trim() !== '') ?? '';
+    const name = await store.ask({ title: section ? 'Abschnitt auslagern' : 'Markierung auslagern', text: 'Der Text wird eine eigene Notiz im selben Ordner. An seiner Stelle bleibt ein Link zu ihr.', label: 'Name der neuen Notiz', value: plain(first, []).text.trim().slice(0, 80), ok: 'Auslagern' });
+    if (name === null) return;
+    if (store.note !== s || s.text !== before) throw new CallError('conflict', 'Die Notiz hat sich gerade geändert. Bitte noch einmal markieren.');
+    const r = await call('splitNote', path, s.hash, part.from, part.to, name);
+    store.say(`„${titleOf(r.path)}“ ist jetzt eine eigene Notiz.`, { name: 'Rückgängig', run: stepBack(r.step, '') });
+  });
+
+/** Puts this note at the end of another one. */
+export async function joinAsk(path: string): Promise<void> {
+  const into = await pickNote(`„${titleOf(path)}“ zusammenführen mit`, (p) => p !== path && !isJsonCanvasPath(p));
+  if (into === null) return;
+  const [a, b] = [titleOf(path), titleOf(into)];
+  const links = store.home?.settings.notes.relink ? ` Verweise auf „${a}“ führen danach zu „${b}“.` : '';
+  if ((await store.ask({ title: 'Notizen zusammenführen?', text: `Der Text von „${a}“ kommt ans Ende von „${b}“.${links} „${a}“ liegt danach im Papierkorb, und der jetzige Stand beider Notizen bleibt im Verlauf.`, ok: 'Zusammenführen' })) === null) return;
+  if ((await store.save()).length > 0) throw new CallError('busy', 'Eine offene Notiz ist noch nicht gespeichert.');
+  const r = await call('joinNote', path, into);
+  store.gone(path);
+  await store.open(r.path);
+  store.say(r.failed > 0 ? `Zusammengeführt. In ${many(r.failed, 'Notiz', 'Notizen')} ließ sich der Verweis nicht anpassen.` : r.relinked > 0 ? `Zusammengeführt. Verweise in ${many(r.relinked, 'Notiz', 'Notizen')} angepasst.` : 'Zusammengeführt.', { name: 'Rückgängig', run: stepBack(r.step, path) });
+}
 
 export async function renameAsk(path: string): Promise<void> {
   const file = path.slice(path.lastIndexOf('/') + 1);
@@ -131,6 +184,12 @@ async function sendNote(path: string): Promise<void> {
   await mail.write({ subject: titleOf(path), text: text.replace(/^---\n[\s\S]*?\n---\n+/, '').trimEnd() });
 }
 
+const folds = (what: 'hier' | 'zu' | 'auf'): void => {
+  // Chosen in the search, that has to go first.
+  store.bump();
+  if (store.editor?.fold?.(what) !== true) store.say('Hier gibt es nichts einzuklappen.');
+};
+
 /** What works on a board too: it has no text to write, read or print. */
 const ON_BOARD = new Set(['Oben anheften', 'Nicht mehr anheften', 'Verlauf der Notiz', 'Umbenennen', 'In anderen Ordner verschieben', 'Im Ordner zeigen', 'In den Papierkorb']);
 
@@ -149,6 +208,20 @@ function onText(path: string): Command[] {
     { name: 'Datei oder Bild anhängen', words: 'einfügen foto pdf', icon: 'clip', run: () => attachFiles(path) },
     { name: 'Zeichnung einfügen', words: 'malen skizze stift zeichnen', icon: 'image', run: () => drawInto(path) },
     { name: 'Vorlage einfügen', words: 'muster', icon: 'copy', run: () => useTemplate(path) },
+    ...(store.has('footnotes') ? [{ name: 'Fußnote einfügen', words: 'anmerkung quelle', icon: 'quote' as const, run: () => writing(async () => store.editor?.footnote?.()) }] : []),
+    ...(store.has('fold')
+      ? [
+          { name: 'Abschnitt ein- oder ausklappen', words: 'falten überschrift liste', icon: 'up' as const, keys: 'Strg Umschalt X', run: () => folds('hier') },
+          { name: 'Alles einklappen', words: 'falten überschriften listen', icon: 'shut' as const, run: () => folds('zu') },
+          { name: 'Alles ausklappen', words: 'entfalten überschriften listen', icon: 'down' as const, run: () => folds('auf') },
+        ]
+      : []),
+    ...(store.has('parts')
+      ? [
+          { name: 'Als eigene Notiz auslagern', words: 'teilen aufteilen markierung abschnitt extrahieren', icon: 'split' as const, run: () => splitAsk(path) },
+          { name: 'Mit anderer Notiz zusammenführen', words: 'verbinden vereinen anhängen', icon: 'forward' as const, run: () => store.run(() => joinAsk(path)) },
+        ]
+      : []),
     { name: 'Verlauf der Notiz', words: 'versionen früher stand zurück', icon: 'hist', run: () => store.show({ t: 'history' }) },
     { name: 'Umbenennen', words: 'titel name', icon: 'pen', keys: 'F2', run: () => store.run(() => renameAsk(path)) },
     { name: 'In anderen Ordner verschieben', words: 'umziehen', icon: 'folder', run: () => store.run(() => store.moveAsk(path)) },

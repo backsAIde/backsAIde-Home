@@ -10,8 +10,10 @@ Notizen auf dem eigenen Rechner: ganz normale Markdown-Dateien in einem Ordner d
 
 ## Was es kann
 
-- **Notizen schreiben und finden:** Markdown mit Vorschau beim Schreiben, `[[Verweise]]`, Schlagwörter, Vorlagen, Tagesnotizen, Gliederung und Graph. Bilder, Ton, Film und PDF erscheinen direkt in der Notiz. Wichtige Notizen lassen sich oben anheften. Strg K sucht in allen Notizen und findet jede Funktion.
-- **Ordnen:** Mehrere Bereiche wie „Privat“ oder „Rezepte“, jeder mit eigenem Namen, Farbe und Speicherort. Stichwörter entstehen von selbst aus Listen und Überschriften, ohne die Notizen zu ändern. Ein Rechtsklick auf einen Eintrag legt eine Notiz dazu an.
+- **Notizen schreiben und finden:** Markdown mit Vorschau beim Schreiben, `[[Verweise]]`, Schlagwörter, Vorlagen, Tagesnotizen, Fußnoten, Gliederung und Graph. „/“ öffnet beim Schreiben ein Menü zum Einfügen. Bilder, Ton, Film und PDF erscheinen direkt in der Notiz. Wichtige Notizen lassen sich oben anheften. Strg K sucht in allen Notizen und findet jede Funktion.
+- **Ordnen:** Ein Ordnerbaum, den du neben der Notiz ein- und ausblendest. Mehrere Bereiche wie „Privat“ oder „Rezepte“, jeder mit eigenem Namen, Farbe und Speicherort. Stichwörter entstehen von selbst aus Listen und Überschriften, ohne die Notizen zu ändern. Ein Rechtsklick auf einen Eintrag legt eine Notiz dazu an.
+- **Zusammenhänge sehen:** Vorschau, wenn die Maus auf einem Link ruht. Unter jeder Notiz steht, wohin sie führt, wer auf sie verweist und wo ihr Name ohne Link steht. Abschnitte lassen sich als eigene Notiz auslagern, zwei Notizen zu einer zusammenführen.
+- **Nur, was du brauchst:** Neue Funktionen haben einen eigenen Schalter unter Einstellungen, Module.
 - **Planen:** Aufgaben mit Datum, Wiederholung und Erinnerung, Kalender mit Terminen, Tafeln mit Karten, Schnellnotiz per Tastenkürzel aus jedem Programm und Wiedervorlage. Aufgaben und Tafeln stehen in der Schreibweise der Obsidian-Erweiterungen Tasks und Kanban in deinen Notizen.
 - **Text in Bildern und PDFs finden:** Die Suche kennt auch, was in Scans, Bildschirmfotos und PDFs steht.
 - **Pinnwand:** Karten, Notizen, Bilder und Skizzen auf einer freien Fläche ordnen und verbinden, im offenen Format JSON Canvas.
@@ -50,7 +52,7 @@ backsAIde Home startet die unveränderten Programme der Anbieter. Du brauchst do
 - **Windows** zeigt „Der Computer wurde durch Windows geschützt“. Stimmt die Prüfsumme (`Get-FileHash <Datei>` in PowerShell), wähle „Weitere Informationen“ und „Trotzdem ausführen“. Ist Smart App Control eingeschaltet, startet Windows das Programm gar nicht.
 - **macOS** lehnt den ersten Start ab. Öffne Systemeinstellungen, Datenschutz und Sicherheit, und wähle unten „Dennoch öffnen“.
 
-Neue Versionen werden einfach darüber installiert. Notizen und Einstellungen bleiben, auch beim Deinstallieren.
+Neue Versionen werden einfach darüber installiert. Unter Einstellungen, Über sucht ein Knopf danach; auf Wunsch sieht backsAIde Home einmal am Tag nach (ab Werk aus). Unter Windows lädt und installiert es sie auf deinen Klick und prüft vorher die Signatur. Notizen und Einstellungen bleiben, auch beim Deinstallieren.
 
 ### Spracheingabe installierst du selbst nach
 
@@ -79,7 +81,7 @@ Noch nicht geprüft: Stift und Finger, viele NAS-Geräte, Vorleseprogramme, sehr
 
 ## Datenschutz und Sicherheit
 
-Siehe [DATENSCHUTZ.md](DATENSCHUTZ.md) und [SECURITY.md](SECURITY.md).
+**In der Auslieferung greift backsAIde Home nicht auf das Internet zu, nur auf deinen Wunsch.** Siehe [DATENSCHUTZ.md](DATENSCHUTZ.md) und [SECURITY.md](SECURITY.md).
 
 ## Selbst bauen
 

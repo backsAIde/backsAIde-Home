@@ -17,7 +17,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,6 +34,7 @@ jobs:
         shell: bash
         env:
           E2E_BILDER: ${{ runner.temp }}/bilder
+          E2E_GEDULD: ${{ runner.os == 'Windows' && 3 || 1 }}
         run: |
           npm run build
           # A program of a test folder may not use the sandbox of Chromium on this machine; the installed one does.

@@ -1,10 +1,12 @@
 # Privacy
 
-As of 27 December 2026, version 0.7.1 beta. The [German text](DATENSCHUTZ.md) is the complete one.
+As of 27 December 2026, version 0.8.0 beta. The [German text](DATENSCHUTZ.md) is the complete one.
 
 Responsible for this page and the program: Timo Kaepplinger, address in the [imprint](https://backsaide.de/en/imprint/), info@backsaide.de.
 
-backsAIde Home runs on your computer. There is no account, no server of the maker, no analytics and no search for updates in the background. The maker receives no data.
+**As delivered, backsAIde Home does not access the internet, only when you ask for it.**
+
+backsAIde Home runs on your computer. There is no account, no server of the maker and no analytics. The maker receives no data. The program looks for new versions only when you click, or when you switch on the daily check.
 
 ## When a connection is made
 
@@ -17,6 +19,9 @@ backsAIde Home runs on your computer. There is no account, no server of the make
 | Installing an agent | Windows: winget and the maker of the program. Linux and Mac: the maker's page in your browser | only on a click |
 | “News from GitHub” | api.github.com. GitHub learns your IP address, nothing from your notes. | off |
 | Loading a module (voice note, search by meaning) | GitHub and Hugging Face. Both learn your IP address, nothing from your notes. | only on a click |
+| “Check for a new version” | api.github.com. GitHub learns your IP address and a browser name, nothing from your notes. | only on a click |
+| “Check once a day” | the same, once a day while the program runs | off |
+| Downloading a new version (Windows) | GitHub. The file is checked before it is installed. | only on a click |
 | Clipping a web page | The page and the places its pictures come from, as with a visit in a browser. No cookies. | only on a click |
 | Clicking a link | Opens your browser | only on a click |
 

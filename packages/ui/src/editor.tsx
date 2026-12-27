@@ -13,6 +13,8 @@ import { change } from './diff.js';
 import { ownLine } from './format.js';
 import { live } from './live.js';
 import type { Session } from './session.js';
+import { fold, side, sideAgain, sideKey } from './side.js';
+import { footnote, slash } from './slash.js';
 import { store } from './store.js';
 import { extras } from './syntax.js';
 
@@ -45,6 +47,11 @@ const PHRASES = EditorState.phrases.of({
   'replaced match on line $': 'Treffer in Zeile $ ersetzt',
   'on line': 'in Zeile',
   'Selection deleted': 'Auswahl gelöscht',
+  'Folded lines': 'Eingeklappt: Zeilen',
+  'Unfolded lines': 'Ausgeklappt: Zeilen',
+  to: 'bis',
+  'folded code': 'eingeklappter Text',
+  unfold: 'ausklappen',
 });
 
 // ---- files dropped or pasted into the note
@@ -124,6 +131,8 @@ async function suggest(cx: CompletionContext): Promise<CompletionResult | null> 
     });
     return { from: link.from + 2, options, filter: false };
   }
+  const menu = slash(cx, s.path, { prefix, put: (v, text) => put(v, text) });
+  if (menu) return menu;
   const tag = cx.matchBefore(/(?:^|[\s(])#[\p{L}\p{N}_/-]*$/u);
   if (tag && (tag.text.trim().length > 1 || cx.explicit)) {
     const all = await call('tags');
@@ -170,6 +179,12 @@ function prefix(view: EditorView, m: string): boolean {
   return true;
 }
 
+function put(view: EditorView, text: string): void {
+  const { from, to } = view.state.selection.main;
+  view.dispatch({ changes: { from, to, insert: view.state.toText(text) }, selection: { anchor: from + text.length }, userEvent: 'input', scrollIntoView: true });
+  view.focus();
+}
+
 function tellCursor(state: EditorState): void {
   const { main } = state.selection;
   const l = state.doc.lineAt(main.head);
@@ -197,6 +212,7 @@ const setup = (path: string): Extension => [
   placeholder('Schreib los …'),
   markdown({ base: markdownLanguage, extensions: extras, addKeymap: false, completeHTMLTags: false }),
   live(actions(path)),
+  side(),
   search({ top: true }),
   autocompletion({ override: [suggest], icons: false }),
   files,
@@ -229,12 +245,17 @@ function stateFor(s: Session): { state: EditorState; top: number } {
 
 export function Editor({ s, page }: { s: Session; page: { current: HTMLElement | null } }) {
   const box = useRef<HTMLDivElement>(null);
+  const shown = useRef<EditorView | null>(null);
+  const switches = sideKey();
+  useLayoutEffect(() => void (shown.current && sideAgain(shown.current)), [switches]);
   useLayoutEffect(() => {
     if (!box.current) return;
     current = s;
     const vault = store.home?.vault?.path;
     const { state, top } = stateFor(s);
     const view = new EditorView({ state, parent: box.current });
+    shown.current = view;
+    sideAgain(view);
     s.show = (text) => {
       const c = change(view.state.doc.toString(), text);
       if (c) view.dispatch({ changes: c });
@@ -308,6 +329,12 @@ export function Editor({ s, page }: { s: Session; page: { current: HTMLElement |
       },
       jump: (h) => (toLine(h.line), view.focus()),
       find: () => void openSearchPanel(view),
+      chosen: () => {
+        const { from, to, head } = view.state.selection.main;
+        return { from, to, line: view.state.doc.lineAt(head).number - 1 };
+      },
+      footnote: () => footnote(view),
+      fold: (what) => fold(view, what),
       focus: () => view.focus(),
     };
     const handle = store.editor;
@@ -334,6 +361,7 @@ export function Editor({ s, page }: { s: Session; page: { current: HTMLElement |
       s.show = null;
       if (current === s) current = null;
       if (store.editor === handle) store.editor = null;
+      shown.current = null;
       view.destroy();
     };
   }, [s]);

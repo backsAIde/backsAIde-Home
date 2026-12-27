@@ -1,8 +1,9 @@
 import { LANG } from '@backsaide/core';
+import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray, type IpcMainInvokeEvent } from 'electron';
-import { dispatch, Home, HomeError, webGet, type PageText, type SecretBox } from '@backsaide/service';
+import { dispatch, Home, HomeError, SOURCE, Updates, webGet, type PageText, type SecretBox, type Source } from '@backsaide/service';
 import { makeDesk, openedDir } from './desk.js';
 import { atLogin } from './login.js';
 import { mailFrame, uiFile, vaultFile, withPictures } from './files.js';
@@ -18,6 +19,10 @@ const END = '--beenden';
 const QUIET = '--leise';
 /** Longest wait for the page to save before the window closes anyway. */
 const CLOSE_MS = 8000;
+/** Pause between two looks at whether the daily search for a new version is due. */
+const UPDATE_MS = 3_600_000;
+/** Another source of new versions, for tests: named while building, or by a program that is not installed. */
+const FEED = process.env.HOME_FEED || (app.isPackaged ? '' : (process.env.BACKSAIDE_HOME_FEED ?? ''));
 /** Longest wait for a backup without a window to break off. */
 const LEAVE_MS = 3000;
 
@@ -26,6 +31,9 @@ const LEAVE_MS = 3000;
 const DATA = '--daten=';
 const testDir = process.env.BACKSAIDE_HOME_DATEN ?? (process.argv.includes(SAVE) || process.argv.includes(QUIET) ? process.argv.find((a) => a.startsWith(DATA))?.slice(DATA.length) : undefined);
 if (testDir) app.setPath('userData', testDir);
+
+// Or Chromium would ask around in the network for a proxy at every start. What this program fetches goes there directly.
+app.commandLine.appendSwitch('no-proxy-server');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'home', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -169,6 +177,12 @@ async function start(): Promise<void> {
     // An AppImage is unpacked somewhere else each time; its own file is the one to start.
     if (again) app.relaunch({ args: process.argv.slice(1).filter((a) => a !== QUIET), ...(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {}) });
   });
+  const updates = new Updates(app.getVersion(), join(app.getPath('userData'), 'update'), webGet(app.userAgentFallback), process.platform === 'win32' && (app.isPackaged || FEED !== ''), () => send('update', updates.state()), FEED ? (JSON.parse(FEED) as Source) : SOURCE, FEED !== '');
+  let setup: string | null = null;
+  // After everything is saved and closed. It waits by itself until the program is gone, and starts the new one.
+  app.on('quit', () => {
+    if (setup && updates.stillGood()) spawn(setup, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  });
   app.on('before-quit', () => (ending = true));
   const closeNow = (): void => {
     if (timer) clearTimeout(timer);
@@ -240,14 +254,28 @@ async function start(): Promise<void> {
   });
 
   let menuAnswer: (id: number, own: { id: string; name: string }[]) => void = () => undefined;
+  void updates.clear();
+  const daily = (): void => {
+    const u = home.state().settings.updates;
+    if (u.daily && Updates.due(u.last)) void updates.look().then(() => (updates.state().problem === null ? home.setUpdates({ last: Date.now() }) : undefined)).catch((e: unknown) => console.error(e));
+  };
+  setTimeout(() => {
+    void updates.tidy();
+    daily();
+  }, 20_000);
+  setInterval(daily, UPDATE_MS);
   const desk = makeDesk(home, win, (id, own) => menuAnswer(id, own), closeNow, () => {
     if (timer) clearTimeout(timer);
     timer = null;
     again = false;
+    setup = null;
     // Something is not saved: the question must be seen.
     if (!win.isVisible()) show();
   }, quick, login, () => {
     again = true;
+    app.quit();
+  }, updates, (file) => {
+    setup = file;
     app.quit();
   });
   const own = (e: IpcMainInvokeEvent): void => {

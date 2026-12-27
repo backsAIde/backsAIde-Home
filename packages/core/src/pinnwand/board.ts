@@ -91,6 +91,46 @@ export const LEAST = { width: 80, height: 40 };
 export const resizeNode = (b: CanvasBoard, id: string, width: number, height: number): CanvasBoard =>
   nodes(b, (n) => (n.id === id ? { ...n, width: Math.round(Math.max(LEAST.width, width)), height: Math.round(Math.max(LEAST.height, height)) } : n));
 
+/** Width of the invisible grid cards are lined up with. */
+const RASTER = 20;
+
+export interface Snapped {
+  dx: number;
+  dy: number;
+  /** Where cards stand in line, for a line to be shown there. */
+  x: number | null;
+  y: number | null;
+}
+
+/** The nearest edge or middle of another card within reach, else the grid. */
+function snap(mine: readonly number[], others: readonly number[], first: number, reach: number): { by: number; line: number | null } {
+  let best: { by: number; line: number } | null = null;
+  for (const m of mine) for (const o of others) if (Math.abs(o - m) <= reach && (!best || Math.abs(o - m) < Math.abs(best.by))) best = { by: o - m, line: o };
+  return best ?? { by: Math.round(first / RASTER) * RASTER - first, line: null };
+}
+
+/** The step of moved cards, changed so that they line up with the others or with the grid. */
+export function snapMove(b: CanvasBoard, ids: ReadonlySet<string>, dx: number, dy: number, reach: number): Snapped {
+  const all = withContents(b, ids);
+  const box = bounds(b.nodes.filter((n) => all.has(n.id)));
+  if (!box) return { dx, dy, x: null, y: null };
+  const others = b.nodes.filter((n) => !all.has(n.id));
+  const three = (at: number, size: number): number[] => [at, at + size / 2, at + size];
+  const x = snap(three(box.x + dx, box.width), others.flatMap((n) => three(n.x, n.width)), box.x + dx, reach);
+  const y = snap(three(box.y + dy, box.height), others.flatMap((n) => three(n.y, n.height)), box.y + dy, reach);
+  return { dx: dx + x.by, dy: dy + y.by, x: x.line, y: y.line };
+}
+
+/** The new size of a card, so that its right and lower edge line up. */
+export function snapSize(b: CanvasBoard, id: string, width: number, height: number, reach: number): { width: number; height: number; x: number | null; y: number | null } {
+  const n = b.nodes.find((c) => c.id === id);
+  if (!n) return { width, height, x: null, y: null };
+  const others = b.nodes.filter((c) => c.id !== id);
+  const x = snap([n.x + width], others.flatMap((c) => [c.x, c.x + c.width]), n.x + width, reach);
+  const y = snap([n.y + height], others.flatMap((c) => [c.y, c.y + c.height]), n.y + height, reach);
+  return { width: width + x.by, height: height + y.by, x: x.line, y: y.line };
+}
+
 /** Sets fields of a card; `undefined` takes the field away. */
 export const setNode = (b: CanvasBoard, id: string, to: Partial<Record<'text' | 'file' | 'url' | 'label' | 'color', string | undefined>>): CanvasBoard => nodes(b, (n) => (n.id === id ? patch(n, to) : n));
 export const setEdge = (b: CanvasBoard, id: string, to: Partial<Record<'label' | 'color', string | undefined>>): CanvasBoard => ({ ...b, edges: b.edges.map((e) => (e.id === id ? patch(e, to) : e)) });

@@ -1,10 +1,12 @@
 # Datenschutz
 
-Stand: 27.12.2026, Version 0.7.1 Beta.
+Stand: 27.12.2026, Version 0.8.0 Beta.
 
 Verantwortlich für diese Seite und das Programm: Timo Kaepplinger, Anschrift im [Impressum](https://backsaide.de/impressum/), info@backsaide.de.
 
-backsAIde Home läuft auf deinem Rechner. Es gibt kein Konto, keinen Server des Herstellers, keine Auswertung und keine Suche nach Updates im Hintergrund. Der Hersteller erhält keine Daten.
+**In der Auslieferung greift backsAIde Home nicht auf das Internet zu, nur auf deinen Wunsch.**
+
+backsAIde Home läuft auf deinem Rechner. Es gibt kein Konto, keinen Server des Herstellers und keine Auswertung. Der Hersteller erhält keine Daten. Nach neuen Versionen sucht das Programm nur, wenn du klickst oder die tägliche Suche einschaltest.
 
 ## Wann eine Verbindung ins Netz entsteht
 
@@ -17,6 +19,9 @@ backsAIde Home läuft auf deinem Rechner. Es gibt kein Konto, keinen Server des 
 | Agent installieren | Windows: Paketdienst (winget) und Hersteller des Programms. Linux und Mac: Seite des Herstellers in deinem Browser | nur auf Klick |
 | „Neues von GitHub“ | api.github.com. GitHub erfährt deine IP-Adresse, nichts aus deinen Notizen. | aus |
 | Modul laden (Sprachnotiz, Suche nach Bedeutung) | GitHub und Hugging Face. Beide erfahren deine IP-Adresse, nichts aus deinen Notizen. | nur auf Klick |
+| „Nach neuer Version suchen“ | api.github.com. GitHub erfährt deine IP-Adresse und eine Browserkennung, nichts aus deinen Notizen. | nur auf Klick |
+| „Einmal am Tag nachsehen“ | wie oben, einmal am Tag, solange das Programm läuft | aus |
+| Neue Version laden (Windows) | GitHub. Die Datei wird vor dem Installieren geprüft. | nur auf Klick |
 | Webseite sammeln | Die Webseite und die Stellen, von denen ihre Bilder kommen, wie beim Besuch im Browser: IP-Adresse und Browserkennung, bei Bildern auch der Name der Webseite. Keine Cookies. | nur auf Klick |
 | Klick auf einen Link | öffnet deinen Browser | nur auf Klick |
 

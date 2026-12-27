@@ -1,17 +1,18 @@
-import { LANG, titleOf, periodicPath, type Lang } from '@backsaide/core';
+import { formatDate, LANG, titleOf, periodicPath, type Lang } from '@backsaide/core';
 import type { Appearance } from '@backsaide/service';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AgentSettings } from './agent-settings.js';
 import { BackupSettings } from './backup.js';
 import { call, desk } from './bridge.js';
 import { clipAsk } from './clip.js';
-import { many } from './format.js';
+import { folderText, many, size, when } from './format.js';
 import { Icon } from './icons.js';
 import { MailSettings } from './mail-settings.js';
 import { ModuleSettings } from './module-settings.js';
 import { PlanSettings } from './plan-settings.js';
 import { Field, Pop, Row, Seg, Switch } from './parts.js';
 import { store, useAsk, type Section } from './store.js';
+import { Reading } from './read.js';
 import { fromHue, hueDegrees, MADE } from './tones.js';
 
 const TABS: { id: Section; name: string }[] = [
@@ -69,7 +70,7 @@ function Folder() {
         <Row icon="open" name="Anderen Notizordner öffnen" text="Zum Beispiel deinen Ordner aus Obsidian. Er wird benutzt, wie er ist."><button type="button" class="btn line" onClick={openVault}>Öffnen</button></Row>
         <Row icon="plus" name="Neuen Notizordner anlegen" text="Leer, mit einer ersten Notiz."><button type="button" class="btn line" onClick={newVault}>Anlegen</button></Row>
         {others.map((r) => <Row icon="clock" name={r.name} text={r.path}><button type="button" class="btn line" onClick={() => store.run(() => store.swap(() => desk('vaultRecent', r.path)))}>Wechseln</button></Row>)}
-        <Row icon="down" name="Notizen übernehmen" text="Aus einem Ordner, einer ZIP-Datei, Evernote (enex), Joplin (jex), Google Notizen oder HTML. Es wird kopiert, die Vorlage bleibt, wie sie ist.">
+        <Row icon="down" name="Notizen übernehmen" text="Aus einem Ordner, einer ZIP-Datei, dem Export von backsAIde, Evernote (enex), Joplin (jex), Google Notizen oder HTML. Es wird kopiert, die Vorlage bleibt, wie sie ist.">
           <button type="button" class="btn line" onClick={() => importFrom('ordner')}>Ordner</button>
           <button type="button" class="btn line" onClick={() => importFrom('datei')}>Datei</button>
         </Row>
@@ -93,17 +94,36 @@ function Notes() {
     const p = await store.pick({ title: 'Vorlage für Tagesnotizen', hint: 'Notiz suchen', items: [{ id: '', name: 'Keine Vorlage' }, ...l.notes.map((x) => ({ id: x.path, name: x.path.replace(/\.md$/i, '') }))] });
     if (p !== null) await store.setNotes({ dailyTemplate: p });
   };
+  const now = (format: string): string => {
+    try {
+      return formatDate(new Date(), format, LANG);
+    } catch {
+      return 'nicht gültig';
+    }
+  };
+  const ignored = store.home?.vault?.ignored ?? [];
+  const leaveOut = async (): Promise<void> => {
+    const f = await store.pickFolder('Ordner ausnehmen');
+    if (f) await call('setIgnored', [...ignored, f]);
+  };
   return (
     <div class="rows">
+      <Row icon="eye" name="Notizen öffnen" text="Umschalten kannst du jederzeit mit Strg E."><Seg label="Notizen öffnen" value={n.opens} items={[{ id: 'zuletzt', name: 'Wie zuletzt' }, { id: 'schreiben', name: 'Zum Schreiben' }, { id: 'lesen', name: 'Zum Lesen' }]} set={(opens) => store.run(() => store.setNotes({ opens }))} /></Row>
       <Row icon="files" name="Ordner für neue Notizen" text="Leer heißt: im Hauptordner."><Field label="Ordner für neue Notizen" value={n.newNotes} hint="Hauptordner" save={(v) => store.setNotes({ newNotes: v.trim() })} /></Row>
       <Row icon="clip" name="Ordner für Anhänge" text="Bilder und Dateien, die du in eine Notiz einfügst."><Field label="Ordner für Anhänge" value={n.attachments} hint="Hauptordner" save={(v) => store.setNotes({ attachments: v.trim() })} /></Row>
       <Row icon="copy" name="Ordner für Vorlagen" text="Jede Notiz darin lässt sich als Vorlage einfügen."><Field label="Ordner für Vorlagen" value={n.templates} save={(v) => store.setNotes({ templates: v.trim() })} /></Row>
+      <Row icon="cal" name="Datum in Vorlagen" text={`Für {{date}}. Heute wäre das: ${now(n.templateDate)}`}><Field label="Datum in Vorlagen" value={n.templateDate} hint="YYYY-MM-DD" save={(v) => store.setNotes({ templateDate: v })} /></Row>
+      <Row icon="clock" name="Uhrzeit in Vorlagen" text={`Für {{time}}. Jetzt wäre das: ${now(n.templateTime)}`}><Field label="Uhrzeit in Vorlagen" value={n.templateTime} hint="HH:mm" save={(v) => store.setNotes({ templateTime: v })} /></Row>
       <Row icon="cal" name="Ordner für Tagesnotizen"><Field label="Ordner für Tagesnotizen" value={n.dailyFolder} hint="Hauptordner" save={(v) => store.setNotes({ dailyFolder: v.trim() })} /></Row>
       <Row icon="cal" name="Name der Tagesnotizen" text={`Heute wäre das: ${example}`}><Field label="Name der Tagesnotizen" value={n.dailyFormat} hint="YYYY-MM-DD" save={(v) => store.setNotes({ dailyFormat: v.trim() })} /></Row>
       <Row icon="copy" name="Vorlage für Tagesnotizen" text="Wird beim Anlegen eingefügt."><button type="button" class="btn line" onClick={() => store.run(template)}>{n.dailyTemplate ? titleOf(n.dailyTemplate) : 'Keine'}</button></Row>
       <Row icon="link" name="Verweise anpassen" text="Wird eine Notiz umbenannt oder verschoben, zeigen die Verweise in anderen Notizen weiter auf sie."><Switch label="Verweise anpassen" on={n.relink} set={(v) => store.run(() => store.setNotes({ relink: v }))} /></Row>
       <Row icon="text" name="Rechtschreibprüfung" text="Beim ersten Einschalten wird ein Wörterbuch von einem Server von Google geladen. Deine Texte bleiben auf diesem Rechner."><Switch label="Rechtschreibprüfung" on={n.spellcheck} set={(v) => store.run(() => store.setNotes({ spellcheck: v }))} /></Row>
       <Row icon="search" name="Text in Bildern und PDFs finden" text={<ReadState on={n.readFiles} />}><Switch label="Text in Bildern und PDFs finden" on={n.readFiles} set={(v) => store.run(() => store.setNotes({ readFiles: v }))} /></Row>
+      <Row icon="folder" name="Ordner ausnehmen" text="Suche, Stichwörter und Graph lassen diese Ordner dieses Bereichs aus. In der Übersicht und für Agenten, denen du sie erlaubt hast, bleiben sie sichtbar.">
+        {ignored.map((f) => <button type="button" class="btn line" aria-label={`„${folderText(f)}“ wieder aufnehmen`} title="Wieder aufnehmen" onClick={() => store.run(() => call('setIgnored', ignored.filter((x) => x !== f)))}>{folderText(f)}<Icon n="x" small /></button>)}
+        <button type="button" class="btn line" onClick={() => store.run(leaveOut)}>Ordner wählen</button>
+      </Row>
       <Row icon="link" name="Webseite sammeln" text="Legt eine Seite aus dem Internet mit ihren Bildern als Notiz ab, im Ordner „Webseiten“."><button type="button" class="btn line" onClick={() => store.run(clipAsk)}>Adresse eingeben</button></Row>
       <Row icon="link" name="Browser-Erweiterung" text={n.clipper ? <>Einmal einrichten: „Ordner zeigen“ klicken. In Chrome oder Edge die Seite der Erweiterungen öffnen (chrome://extensions oder edge://extensions), den Entwicklermodus einschalten und den Ordner „browser-erweiterung“ in das Fenster ziehen. Danach sammelt ein Klick auf das Symbol die offene Seite.</> : 'Sammelt mit einem Klick die Seite, die du gerade liest, auch wenn du dort angemeldet bist. Für Chrome und Edge.'}>{n.clipper && <button type="button" class="btn line" onClick={() => store.run(() => desk('clipFolder'))}>Ordner zeigen</button>}<Switch label="Browser-Erweiterung" on={n.clipper} set={(v) => store.run(() => store.setNotes({ clipper: v }))} /></Row>
     </div>
@@ -153,6 +173,9 @@ function Look() {
         <button type="button" class="btn line ic" aria-label="Größer" disabled={a.noteSize >= MAX_SIZE} onClick={() => size(a.noteSize + 1)}>+</button>
       </Row>
       <Row icon="up" name="Kopf der Notiz einklappen" text="Mehr Platz für den Text. Titel und Werkzeuge kommen mit einem Klick zurück."><Switch label="Kopf der Notiz einklappen" on={a.smallHead} set={(v) => store.setAppearance({ smallHead: v })} /></Row>
+      <Row icon="list" name="Zeilennummern" text="Beim Schreiben, links neben dem Text."><Switch label="Zeilennummern" on={store.has('lineNumbers')} set={(lineNumbers) => store.setFunctions({ lineNumbers })} /></Row>
+      <Row icon="outline" name="Einrückungslinien" text="Zeigen in Listen, was zusammengehört."><Switch label="Einrückungslinien" on={store.has('guides')} set={(guides) => store.setFunctions({ guides })} /></Row>
+      <Row icon="text" name="Lesebreite begrenzen" text="Der Text steht in der Mitte und wird nicht breiter, als sich gut lesen lässt. Ausgeschaltet nutzt er das ganze Fenster."><Switch label="Lesebreite begrenzen" on={store.has('narrow')} set={(narrow) => store.setFunctions({ narrow })} /></Row>
     </div>
   );
 }
@@ -202,13 +225,50 @@ function Lock() {
   );
 }
 
+/** Looking for a new version. It happens on a click, or once a day when the person has switched that on. */
+function Update({ now }: { now: string }) {
+  const u = store.update;
+  const daily = store.home?.settings.updates.daily === true;
+  const last = store.home?.settings.updates.last ?? 0;
+  const install = async (): Promise<void> => {
+    if ((await store.ask({ title: `Version ${u?.version ?? ''} installieren?`, text: 'backsAIde Home speichert alles, schließt sich, installiert die neue Version und startet wieder. Das dauert meist weniger als eine Minute. Deine Notizen und Einstellungen bleiben, wie sie sind.', ok: 'Installieren' })) === null) return;
+    if ((await call('agentWorking', null)) && (await store.ask({ title: 'Ein Agent arbeitet noch', text: 'Beim Installieren hört er sofort auf.', ok: 'Trotzdem installieren', cancel: 'Warten' })) === null) return;
+    await desk('updateInstall');
+  };
+  const text =
+    u?.state === 'sucht' ? 'Fragt bei GitHub nach …'
+    : u?.state === 'aktuell' ? `Du hast die neueste Version, ${now}.`
+    : u?.state === 'neu' ? `Version ${u.version} ist da. Du hast ${now}.`
+    : u?.state === 'lädt' ? `Lädt Version ${u.version}: ${size(u.done)} von ${size(u.size)}.`
+    : u?.state === 'bereit' ? `Version ${u.version} ist geladen und geprüft.`
+    : last > 0 ? `Zuletzt nachgesehen ${when(last)}.` : 'Fragt einmal bei GitHub nach, nur wenn du klickst. GitHub sieht dabei deine IP-Adresse, aber nichts aus deinen Notizen.';
+  return (
+    <>
+      <Row icon="down" name="Neue Version" on={u?.state === 'neu' || u?.state === 'bereit'} text={<><span role="status">{text}</span>{u?.problem && <span class="wa"> {u.problem}</span>}</>}>
+        {u?.state === 'lädt' && (
+          <>
+            <span class="meter wide mdl" role="progressbar" aria-label="Neue Version wird geladen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor((100 * u.done) / Math.max(1, u.size))}><i style={{ width: `${(100 * u.done) / Math.max(1, u.size)}%` }} /></span>
+            <button type="button" class="btn line" onClick={() => store.run(() => desk('updateStop'))}>Abbrechen</button>
+          </>
+        )}
+        {u?.state === 'neu' && (u.here ? <button type="button" class="btn pri" onClick={() => store.run(() => desk('updateLoad'))}>{`Laden, ${size(u.size)}`}</button> : <button type="button" class="btn pri" onClick={() => store.run(() => desk('updatePage'))}>Zur Downloadseite</button>)}
+        {u?.state === 'bereit' && <button type="button" class="btn pri" onClick={() => store.run(install)}>Installieren</button>}
+        {(!u || u.state === 'ruht' || u.state === 'aktuell') && <button type="button" class="btn line" onClick={() => store.run(async () => ((store.update = await desk('updateLook')), store.bump()))}>Nach neuer Version suchen</button>}
+      </Row>
+      {(u?.state === 'neu' || u?.state === 'bereit') && u.notes && <div class="box upd"><Reading text={u.notes} on={{ source: '', link: () => undefined, web: (url) => store.run(() => desk('openLink', url)), file: () => undefined }} /></div>}
+      <Row icon="clock" name="Einmal am Tag nachsehen" text="Ausgeliefert ausgeschaltet. Eingeschaltet fragt backsAIde Home einmal am Tag bei GitHub nach und zeigt unten im Fenster, wenn es eine neue Version gibt. Geladen und installiert wird nie von selbst."><Switch label="Einmal am Tag nachsehen" on={daily} set={(v) => store.run(() => call('updatesDaily', v))} /></Row>
+    </>
+  );
+}
+
 function About() {
   const v = useAsk(() => desk('about'), []);
   return (
     <div class="rows">
       <Row icon="book" name={`backsAIde Home ${v?.version ?? ''} Beta`} text={`Freie Software unter der AGPL 3.0. © 2026 Timo Kaepplinger. Technik: Electron ${v?.electron ?? ''}`} />
+      <Update now={v?.version ?? ''} />
       <Row icon="warn" name="Das ist eine Beta" text="Vieles ist geprüft, aber noch nicht alles auf jedem Rechner. Sichere deine Notizen. Fehler und Wünsche nimmt die Seite des Projekts an."><button type="button" class="btn line" onClick={() => store.run(() => desk('openLink', 'https://github.com/backsAIde/backsAIde-Home/issues'))}>Fehler melden</button></Row>
-      <Row icon="lock" name="Alles bleibt bei dir" text="Kein Konto, keine Anmeldung, keine Auswertung. backsAIde Home schickt nichts ins Internet, außer du schaltest etwas ein, das es braucht. Dann steht es dabei. E-Mails gehen nur zwischen diesem Rechner und deinem Anbieter hin und her." />
+      <Row icon="lock" name="Alles bleibt bei dir" text="So, wie es ausgeliefert wird, greift backsAIde Home nicht auf das Internet zu. Das geschieht nur auf deinen Wunsch: wenn du etwas einschaltest oder anklickst, das es braucht. Dann steht es dabei. Kein Konto, keine Anmeldung, keine Auswertung. E-Mails gehen nur zwischen diesem Rechner und deinem Anbieter hin und her." />
       <Row icon="copy" name="Lizenzen der Bausteine" text="backsAIde Home benutzt freie Programmteile anderer. Hier stehen sie mit ihren Lizenzen."><button type="button" class="btn line" onClick={() => store.run(() => desk('licences'))}>Ansehen</button></Row>
       <Row icon="key" name="Tastenkürzel"><button type="button" class="btn line" onClick={() => store.show({ t: 'keys' })}>Ansehen</button></Row>
     </div>

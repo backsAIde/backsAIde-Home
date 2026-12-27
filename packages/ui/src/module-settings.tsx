@@ -1,8 +1,9 @@
-import type { ModuleState } from '@backsaide/service';
+import type { Functions, ModuleState } from '@backsaide/service';
 import { useEffect, useState } from 'preact/hooks';
 import { call, desk, on } from './bridge.js';
 import { size } from './format.js';
-import { Row } from './parts.js';
+import { Row, Switch } from './parts.js';
+import type { IconName } from './icons.js';
 import { store } from './store.js';
 
 /** Official address of the runtime at Microsoft. */
@@ -23,6 +24,18 @@ function Learned() {
   if (!s || s.all === 0) return null;
   return <> {s.done === s.all ? 'Alle Notizen sind gelesen.' : `${s.done} von ${s.all} Notizen gelesen${s.battery ? ', im Akkubetrieb ist Pause' : ''}.`}</>;
 }
+
+const FUNCTIONS: { id: keyof Functions; icon: IconName; name: string; text: string }[] = [
+  { id: 'tree', icon: 'tree', name: 'Ordnerbaum', text: 'Ein Knopf links oben blendet deine Ordner neben der Notiz ein und wieder aus.' },
+  { id: 'preview', icon: 'eye', name: 'Seitenvorschau', text: 'Ruht die Maus auf einem Link, erscheint der Anfang der Notiz. Beim Schreiben nur mit gehaltener Strg-Taste.' },
+  { id: 'slash', icon: 'plus', name: 'Menü mit „/“', text: 'Ein „/“ beim Schreiben bietet Überschrift, Tabelle, Datum, Vorlage und mehr an. Esc lässt das Zeichen stehen.' },
+  { id: 'parts', icon: 'split', name: 'Auslagern und zusammenführen', text: 'Macht aus einem Stück Text eine eigene Notiz und aus zwei Notizen eine.' },
+  { id: 'footnotes', icon: 'quote', name: 'Fußnoten', text: 'Beim Lesen hochgestellt, mit Sprung hin und zurück. Ausgeschaltet siehst du sie so, wie sie geschrieben sind.' },
+  { id: 'outgoing', icon: 'link', name: 'Verweise und Erwähnungen', text: 'Zeigt unter einer Notiz, wohin sie führt und wo ein Notizname ohne Link steht.' },
+  { id: 'fold', icon: 'up', name: 'Überschriften und Listen einklappen', text: 'Ein Pfeil links blendet aus, was darunter steht. Im Text ändert sich nichts.' },
+  { id: 'snap', icon: 'grid', name: 'Karten der Pinnwand ausrichten', text: 'Beim Schieben rasten Karten an anderen Karten und am Raster ein. Mit Alt nicht.' },
+  { id: 'orphans', icon: 'clip', name: 'Beim Löschen nach Anhängen fragen', text: 'Gehört ein Bild oder eine Datei nur zu der gelöschten Notiz, kann sie mit in den Papierkorb.' },
+];
 
 /** What can be fetched on top of the program. Nothing here loads by itself. */
 export function ModuleSettings() {
@@ -51,6 +64,10 @@ export function ModuleSettings() {
   };
   return (
     <>
+      <h4>Funktionen</h4>
+      <p>Was ausgeschaltet ist, verschwindet überall im Programm. Deine Notizen ändert kein Schalter.</p>
+      <div class="rows">{FUNCTIONS.map((f) => <Row icon={f.icon} name={f.name} text={f.text} on={store.has(f.id)}><Switch label={f.name} on={store.has(f.id)} set={(on) => store.setFunctions({ [f.id]: on })} /></Row>)}</div>
+      <h4>Zum Nachladen</h4>
       <p>Module bringen backsAIde Home etwas Neues bei. Sie werden erst geladen, wenn du es willst, und laufen dann auf diesem Rechner.</p>
       <div class="rows">
         {list?.map((m) => (

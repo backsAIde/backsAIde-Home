@@ -2,7 +2,7 @@ import type { EditorState } from '@codemirror/state';
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { dirOf, isJsonCanvasPath, titleOf, type Entry } from '@backsaide/core';
 import { itemDo, underMouse } from './item-menu.js';
-import type { Appearance, HomeState, Listing, NoteSettings, VaultChange } from '@backsaide/service';
+import type { Appearance, Functions, HomeState, Listing, NoteSettings, TreeState, UpdateState, VaultChange } from '@backsaide/service';
 import { agents } from './agent-store.js';
 import { call, CallError, desk, errorText, on } from './bridge.js';
 import { folderText } from './format.js';
@@ -66,6 +66,12 @@ export interface EditorHandle {
   jump: (h: Mark) => void;
   find: () => void;
   focus: () => void;
+  /** What is chosen in the text, and the line of the cursor. Only while writing. */
+  chosen?: () => { from: number; to: number; line: number };
+  /** Puts a mark for a footnote at the cursor. Only while writing. */
+  footnote?: () => void;
+  /** Folds what the cursor is in, everything, or nothing any more. False: there is nothing to fold. */
+  fold?: (what: 'hier' | 'zu' | 'auf') => boolean;
   /** The entry of a list at a place on the screen, and what can be done with it. */
   itemAt: (x: number, y: number) => ItemHandle | null;
 }
@@ -81,6 +87,9 @@ export interface ItemHandle {
 }
 
 const REMEMBERED = 50;
+const AIM_MS = 600;
+/** In a window this narrow the folders lie over the note. */
+const narrow = (): MediaQueryList => matchMedia('(max-width: 900px)');
 
 class Store {
   home: HomeState | null = null;
@@ -110,6 +119,10 @@ class Store {
   editor: EditorHandle | null = null;
   /** A place in the note that is about to open. */
   sub = '';
+  /** What is known of a new version. Nobody was asked yet when it is null. */
+  update: UpdateState | null = null;
+  /** In a narrow window: the folders lie over the note. */
+  treeOver = false;
   /** Whether the title of the open note waits for its name. */
   naming = false;
   /** A board is shown as its text. */
@@ -125,6 +138,10 @@ class Store {
   private listAsked = false;
   private listTimer = 0;
   private listRuns = 0;
+  /** Something changed that the list does not show yet. */
+  listOld = false;
+  /** When the mouse was last on its way: what it aims at must not move now. */
+  private aimed = 0;
 
   // ---- telling the window
 
@@ -203,8 +220,11 @@ class Store {
 
   async start(): Promise<void> {
     on('state', () => this.run(() => this.refresh()));
+    window.addEventListener('pointermove', () => (this.aimed = Date.now()), { passive: true });
+    narrow().addEventListener('change', () => ((this.treeOver = false), this.bump()));
     on('vault', (c) => this.changed(c));
     agents.start();
+    on('update', (u) => ((this.update = u), this.bump()));
     on('closing', (c) => this.run(() => this.close(c.ends && !c.atOnce)));
     on('mail', (unread) => mail.counted(unread));
     on('open', (path) => {
@@ -295,6 +315,43 @@ class Store {
     this.run(() => call('setAppearance', a));
   }
 
+  // ---- what can be switched on and off
+
+  has(f: keyof Functions): boolean {
+    return this.home?.settings.functions?.[f] === true;
+  }
+  setFunctions(f: Partial<Functions>): void {
+    if (this.home) Object.assign(this.home.settings.functions, f);
+    this.bump();
+    this.run(() => call('setFunctions', f));
+  }
+
+  get tree(): TreeState {
+    return this.home?.vault?.tree ?? { open: false, width: 260, sort: 'name-asc', folders: [] };
+  }
+  get treeShown(): boolean {
+    return this.has('tree') && (narrow().matches ? this.treeOver : this.tree.open);
+  }
+  setTree(t: Partial<TreeState>): void {
+    if (this.home?.vault) this.home.vault.tree = { ...this.tree, ...t };
+    this.bump();
+    this.run(() => call('setTree', t));
+  }
+  toggleTree(): void {
+    if (!narrow().matches) return this.setTree({ open: !this.tree.open });
+    this.treeOver = !this.treeOver;
+    this.bump();
+  }
+  closeTreeOver(): void {
+    if (!this.treeOver) return;
+    this.treeOver = false;
+    this.bump();
+  }
+  /** Opens these folders in the tree as well. */
+  unfold(folders: string[]): void {
+    this.setTree({ folders: [...new Set([...this.tree.folders, ...folders])] });
+  }
+
   setNotes(n: Partial<NoteSettings>): Promise<void> {
     return call('setNotes', n);
   }
@@ -365,21 +422,33 @@ class Store {
     }
     // Kept fresh even while a note covers it: a list that sorts itself anew under the mouse leads to the wrong note.
     if (this.listAsked) {
-      clearTimeout(this.listTimer);
-      this.listTimer = window.setTimeout(() => this.run(() => this.load()), this.overlay?.t === 'notes' || !this.covered ? 150 : 2000);
+      this.listOld = true;
+      this.loadIn(this.overlay?.t === 'notes' || !this.covered || this.treeShown ? 150 : 2000);
     }
     this.bump();
   }
 
   /** The overview needs the list of notes. */
   needList(): void {
-    if (this.listAsked) return;
+    if (this.listAsked && !this.listOld) return;
     this.listAsked = true;
     this.run(() => this.load());
   }
 
+  /** While somebody aims at a card the list keeps its order, or the click would lead to another note. */
+  private loadIn(ms: number): void {
+    clearTimeout(this.listTimer);
+    this.listTimer = window.setTimeout(() => {
+      const rest = this.aimed + AIM_MS - Date.now();
+      if (rest > 0) this.loadIn(rest);
+      else this.run(() => this.load());
+    }, ms);
+  }
+
   private async load(): Promise<void> {
+    clearTimeout(this.listTimer);
     const run = ++this.listRuns;
+    this.listOld = false;
     const l = await call('list');
     if (run !== this.listRuns || !this.listAsked) return;
     this.listing = l;
@@ -411,6 +480,8 @@ class Store {
       }
       this.note = s;
       this.naming = false;
+      const opens = this.home?.settings.notes?.opens ?? 'zuletzt';
+      if (opens !== 'zuletzt') this.reading = opens === 'lesen';
     }
     this.mail = false;
     // A note that is opened wants to be seen; the agents stay below it.
@@ -501,8 +572,8 @@ class Store {
 
   async create(title = '', folder: string | null = null, text = ''): Promise<void> {
     const n = await call('newNote', folder, title, text);
-    this.reading = false;
     await this.open(n.path);
+    this.reading = false;
     this.naming = title === '';
     this.bump();
   }
@@ -515,8 +586,8 @@ class Store {
     await this.moveTo(s.path, `${dirOf(s.path) ? `${dirOf(s.path)}/` : ''}${clean}${isJsonCanvasPath(s.path) ? '.canvas' : '.md'}`);
   }
 
-  /** Moves or renames a note, file or folder. Open notes follow. */
-  async moveTo(from: string, to: string): Promise<void> {
+  /** Moves or renames a note, file or folder. Open notes follow. False when a link could not be corrected. */
+  async moveTo(from: string, to: string): Promise<boolean> {
     const inside = (p: string): boolean => p === from || p.startsWith(`${from}/`);
     for (const s of this.sessions.values()) if (inside(s.path) && !(await s.flush())) throw new CallError('busy', `„${titleOf(s.path)}“ ist noch nicht gespeichert.`);
     const r = await call('move', from, to);
@@ -535,6 +606,7 @@ class Store {
     this.bump();
     if (r.failed.length > 0) this.say(`Verschoben. In ${r.failed.length} Notizen ließ sich der Verweis nicht anpassen.`);
     else if (r.relinked.length > 0) this.say(`Verweise in ${r.relinked.length === 1 ? 'einer Notiz' : `${r.relinked.length} Notizen`} angepasst.`);
+    return r.failed.length === 0;
   }
 
   async pickFolder(title: string): Promise<string | null> {
@@ -551,21 +623,45 @@ class Store {
   async trash(path: string): Promise<void> {
     const s = this.sessions.get(path);
     if (s && !(await s.flush())) throw new CallError('busy', 'Die Notiz ist noch nicht gespeichert.');
-    const inBin = await call('trash', path);
+    const only = 'Nur die Notiz';
+    let files = this.has('orphans') && /\.md$/i.test(path) ? await call('onlyIn', path) : [];
+    if (files.length > 0) {
+      const some = files.slice(0, 5).map((f) => `„${f.slice(f.lastIndexOf('/') + 1)}“`).join(', ');
+      const answer = await this.ask({
+        title: 'Auch die Anhänge in den Papierkorb?',
+        text: files.length === 1 ? `${some} wird in keiner anderen Notiz benutzt.` : `${some}${files.length > 5 ? ` und ${files.length - 5} weitere` : ''} werden in keiner anderen Notiz benutzt.`,
+        ok: 'Mit in den Papierkorb',
+        other: only,
+      });
+      if (answer === null) return;
+      if (answer === only) files = [];
+    }
+    const binned: [string, string][] = [];
+    for (const p of [path, ...files]) binned.push([await call('trash', p), p]);
+    const open = this.gone(path);
+    this.say(files.length === 0 ? `„${titleOf(path)}“ liegt im Papierkorb.` : `„${titleOf(path)}“ und ${files.length === 1 ? 'ein Anhang' : `${files.length} Anhänge`} liegen im Papierkorb.`, {
+      name: 'Rückgängig',
+      run: () =>
+        this.run(async () => {
+          let first = '';
+          for (const [b, p] of binned) {
+            const back = await call('untrash', b, p);
+            first ||= back;
+          }
+          this.toast = null;
+          if (open) await this.open(open === path ? first : open);
+        }),
+    });
+  }
+
+  /** Closes what was open of a note or folder that is not there any more. Gives back the note that was on the screen. */
+  gone(path: string): string | null {
     const under = (p: string): boolean => p === path || p.startsWith(`${path}/`);
     for (const x of [...this.sessions.values()]) if (under(x.path)) this.release(x);
     const open = this.note && under(this.note.path) ? this.note.path : null;
     if (open) this.note = null;
     if (under(this.folder)) this.folder = '';
-    this.say(`„${titleOf(path)}“ liegt im Papierkorb.`, {
-      name: 'Rückgängig',
-      run: () =>
-        this.run(async () => {
-          const p = await call('untrash', inBin, path);
-          this.toast = null;
-          if (open) await this.open(open === path ? p : open);
-        }),
-    });
+    return open;
   }
 
   /** Follows a link of a note. A note that does not exist yet is made, as in Obsidian. */

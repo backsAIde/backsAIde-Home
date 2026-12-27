@@ -13,6 +13,7 @@ import { newThings } from './new.js';
 import { pickTag, pin, renameAsk, renameTagAsk } from './note-actions.js';
 import { Menu } from './parts.js';
 import { store, useStore } from './store.js';
+import { binFolder, newFolder } from './tree.js';
 import { BinRow, type Word } from './words.js';
 
 const SORTS: { id: SortOrder; name: string }[] = [
@@ -73,17 +74,13 @@ async function openThere(h: OtherHit): Promise<void> {
 async function folderMenu(what: 'new' | 'rename' | 'move' | 'trash'): Promise<void> {
   const f = store.folder;
   if (what === 'new') {
-    const name = await store.ask({ title: 'Neuer Ordner', ...(f ? { text: `In „${folderText(f)}“` } : {}), label: 'Name', ok: 'Anlegen' });
-    if (name === null) return;
-    store.folder = await call('newFolder', f ? `${f}/${name.trim()}` : name.trim());
+    const path = await newFolder(f);
+    if (path === null) return;
+    store.folder = path;
     store.bump();
   } else if (what === 'rename') await renameAsk(f);
   else if (what === 'move') await store.moveAsk(f);
-  else {
-    const n = store.listing?.notes.filter((x) => inFolder(x.path, f)).length ?? 0;
-    const yes = await store.ask({ title: 'Ordner in den Papierkorb?', text: `„${folderText(f)}“ mit ${many(n, 'Notiz', 'Notizen')} kommt in den Papierkorb. Dort bleibt alles liegen.`, ok: 'In den Papierkorb' });
-    if (yes !== null) await store.trash(f);
-  }
+  else await binFolder(f);
 }
 
 const Tinted = ({ path }: { path: string }) => {
@@ -102,7 +99,11 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
   const [at, setAt] = useState(-1);
   const [limit, setLimit] = useState(STEP);
   const grid = useRef<HTMLDivElement>(null);
-  const { listing: l, folder, rev } = store;
+  const { folder, rev } = store;
+  // Opened right after a change: the list from before would sort itself anew under the first click. Better a moment later.
+  const [old, setOld] = useState(() => (store.listOld ? store.listing : null));
+  if (old && store.listing !== old) setOld(null);
+  const l = old && store.listing === old ? null : store.listing;
   // Programs for dictation end with a full stop; no name or word is looked for with it.
   const text = /[\p{L}\p{N}][.!?…]$/u.test(q.trim()) ? q.trim().slice(0, -1) : q.trim();
   const tag = /^tag:#?([^\s"]+)$/.exec(text)?.[1];
@@ -405,7 +406,7 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
       >
         {cmds.length > 0 && <div class="cmds">{cmds.map((c, n) => <CommandLine c={c} n={n} on={marked && n === sel} run={() => enter(n)} />)}</div>}
         {offers.length > 0 && kind === 'all' && <div class="fs kws"><span class="muted">Stichwörter</span>{offers.map((k) => <button type="button" class="fc" onClick={() => store.show({ t: 'words', at: k.word })}><Icon n="tag" small />{k.word}<small>{k.count}</small></button>)}</div>}
-        {!l && <p class="empty">Notizen werden gelesen …</p>}
+        {!store.listing && <p class="empty">Notizen werden gelesen …</p>}
         {problem && <p class="empty">{problem}</p>}
         {l && kind === 'files' && (
           <div class="gridl">
@@ -428,7 +429,7 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
         {!close && !text && !folder && kind === 'all' && <SeeAgain />}
         {l && kind !== 'files' && hits.length > 0 && (
           <div class={cards ? 'gridn' : 'gridl'}>
-            {hits.slice(0, limit).map((h, i) => <Card h={h} n={i + cmds.length} on={marked && i + cmds.length === sel} q={text} cards={cards} />)}
+            {hits.slice(0, limit).map((h, i) => <Card key={h.card.path} h={h} n={i + cmds.length} on={marked && i + cmds.length === sel} q={text} cards={cards} />)}
           </div>
         )}
         {l && kind !== 'files' && texts.length > 0 && (

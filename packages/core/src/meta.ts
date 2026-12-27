@@ -152,6 +152,86 @@ function footRefHits(s: string): Hit[] {
   return out;
 }
 
+/** Every `[^id]` of a line, in the text and in front of an explanation. */
+export function footMarks(s: string): { id: string; at: number }[] {
+  const out: { id: string; at: number }[] = [];
+  const stop = nextOf(s, /[\]\s]/g);
+  for (let i = s.indexOf('[^'); i >= 0; ) {
+    const c = stop(i + 2);
+    const hit = c > i + 2 && s[c] === ']';
+    if (hit) out.push({ id: s.slice(i + 2, c), at: i });
+    i = s.indexOf('[^', hit ? c + 1 : i + 1);
+  }
+  return out;
+}
+
+/** The lines of the explanations of footnotes: `[^id]: text`, with the lines that go on below it. `to` is the line after. */
+export function footnoteSpans(lines: readonly string[]): { id: string; from: number; to: number }[] {
+  const out: { id: string; from: number; to: number }[] = [];
+  let fence = '';
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] ?? '';
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(l)?.[1];
+    if (fence) {
+      if (f?.startsWith(fence) && l.trim() === f) fence = '';
+      continue;
+    }
+    if (f) {
+      fence = f;
+      continue;
+    }
+    const m = /^ {0,3}\[\^([^\]\s]+)\]:/.exec(l);
+    if (!m) continue;
+    let to = i + 1;
+    for (let j = i + 1; j < lines.length; j++) {
+      const n = lines[j] ?? '';
+      if (n.trim() === '') continue;
+      // Below a blank line only what is indented still belongs to it.
+      if (!/^(?: {2,}|\t)/.test(n) && (to !== j || /^ {0,3}(?:\[\^[^\]\s]+\]:|#{1,6}(?:\s|$)|[-*+>]|\d+[.)]\s|`{3}|~{3}|\|)/.test(n))) break;
+      to = j + 1;
+    }
+    out.push({ id: m[1] ?? '', from: i, to });
+    i = to - 1;
+  }
+  return out;
+}
+
+/** The lines of a note with spaces in place of its properties, code and comments, so that every place stays where it is. */
+export function bareLines(text: string): string[] {
+  const fm = parseFrontMatter(text);
+  const inline = { comment: false };
+  let fence: { ch: string; len: number } | null = null;
+  return text.split('\n').map((l, n) => {
+    if (fm.present && n < fm.lines) return '';
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(l)?.[1];
+    if (fence) {
+      if (f && f[0] === fence.ch && f.length >= fence.len && l.trim() === f) fence = null;
+      return '';
+    }
+    if (f && !inline.comment) {
+      fence = { ch: f.charAt(0), len: f.length };
+      return '';
+    }
+    return blankInline(l, inline);
+  });
+}
+
+const ADDRESS = /https?:\/\/\S+/gi;
+
+/** As `bareLines`, and without links, addresses and tags: what is left are the words of the person. */
+export function proseLines(text: string): string[] {
+  return bareLines(text).map((l) => {
+    let out = l;
+    const blank = (at: number, len: number): void => {
+      out = out.slice(0, at) + ' '.repeat(len) + out.slice(at + len);
+    };
+    if (l.includes('[')) for (const m of [...wikiHits(l), ...mdLinkHits(l)]) blank(m.index, m[0].length);
+    if (l.includes('://')) for (const m of l.matchAll(ADDRESS)) blank(m.index, m[0].length);
+    if (l.includes('#')) for (const m of l.matchAll(TAG)) blank(m.index + (m[1]?.length ?? 0), 1 + (m[2]?.length ?? 0));
+    return out;
+  });
+}
+
 /** For the tests: the scanners above (compared with the regular expressions they replace). */
 export const linkScanners = { wikiHits, mdLinkHits, footRefHits };
 const TAG = /(^|[\s(,;])#([\p{L}\p{N}\p{M}_\-/]+)/gu;

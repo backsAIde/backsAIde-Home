@@ -189,7 +189,7 @@ await step('starting at the sign-in brings the place beside the clock with it', 
   try {
     await b.click();
     await until(() => entry().includes('--leise') && entry().includes('--daten='), 'the entry');
-    assert.equal(await b.getAttribute('aria-checked'), 'true');
+    await until(async () => (await b.getAttribute('aria-checked')) === 'true', 'the switch shows it');
     assert.equal((await settingsOf()).background, true);
   } finally {
     if (entry()) await b.click();

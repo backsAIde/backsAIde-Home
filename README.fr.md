@@ -10,7 +10,8 @@ Des notes sur ton propre ordinateur : de simples fichiers Markdown dans un dossi
 
 ## Ce que fait le programme
 
-- **Écrire et retrouver des notes :** Markdown avec aperçu en direct, `[[liens]]`, étiquettes, modèles, notes du jour, plan et graphe. Images, sons, films et PDF s’affichent dans la note. Ctrl K cherche dans toutes les notes et trouve chaque fonction.
+- **Écrire et retrouver des notes :** Markdown avec aperçu en direct, `[[liens]]`, étiquettes, modèles, notes du jour, notes de bas de page, plan et graphe. « / » ouvre un menu d’insertion pendant l’écriture. Images, sons, films et PDF s’affichent dans la note. Ctrl K cherche dans toutes les notes et trouve chaque fonction.
+- **Voir les liens :** Une arborescence que tu affiches et masques à côté de la note. Un aperçu quand la souris reste sur un lien. Sous chaque note, tu vois où elle mène, ce qui y renvoie et où son nom apparaît sans lien. Une section peut devenir une note à part, deux notes peuvent fusionner. Les nouvelles fonctions ont leur propre interrupteur sous Réglages, Modules.
 - **Ranger :** plusieurs espaces comme « Privé » ou « Recettes », chacun avec son nom, sa couleur et son dossier. Les mots-clés apparaissent d’eux-mêmes, sans modifier tes notes.
 - **Planifier :** tâches avec dates et rappels, calendrier, tableaux avec cartes, notes rapides depuis n’importe quel programme.
 - **Trouver du texte dans les images et les PDF**, sur ton ordinateur.
@@ -56,7 +57,7 @@ Pas encore testé : stylet et écran tactile, de nombreux NAS, lecteurs d’écr
 
 ## Confidentialité et sécurité
 
-Pas de compte, pas de télémétrie, pas de recherche de mises à jour. Des connexions n’ont lieu que pour ce que tu actives ; [PRIVACY.md](PRIVACY.md) (anglais) et la [page](https://backsaide.github.io/backsAIde-Home/fr/#privacy) les énumèrent. Ce que lit un agent d’IA va à son fournisseur. Signale les failles en privé, voir [SECURITY.md](SECURITY.md).
+**Tel qu’il est livré, backsAIde Home n’accède pas à Internet, seulement à ta demande.** Pas de compte, pas de télémétrie. Il cherche une nouvelle version seulement quand tu cliques, ou une fois par jour si tu l’actives. Des connexions n’ont lieu que pour ce que tu actives ou cliques ; [PRIVACY.md](PRIVACY.md) (anglais) et la [page](https://backsaide.github.io/backsAIde-Home/fr/#privacy) les énumèrent. Ce que lit un agent d’IA va à son fournisseur. Signale les failles en privé, voir [SECURITY.md](SECURITY.md).
 
 ## Le compiler soi-même
 

@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { watch, type FSWatcher, type Stats } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
-import { dirOf, isJsonCanvasPath, isPinnwandPath, merge3, moveOnBoard, type NoteMeta } from '@backsaide/core';
+import { dirOf, extractMeta, isJsonCanvasPath, isPinnwandPath, joinNotes, merge3, moveOnBoard, takePart, withoutPart, type NoteMeta } from '@backsaide/core';
 import { errnoOf, HomeError } from './errors.js';
 import { checkPath, exists, isInside, Queue, realTarget, retryBusy, TEMP_PREFIX, writeAtomic } from './fsutil.js';
 import type { History } from './history.js';
-import { isNote, NoteIndex } from './note-index.js';
+import { isNote, NoteIndex, type IndexedNote } from './note-index.js';
 import { relink } from './relink.js';
 
 export const MAX_NOTE_BYTES = 10 * 1024 * 1024;
@@ -39,6 +39,15 @@ export interface VaultFile {
 export interface VaultChange {
   paths: string[];
   origin: 'home' | 'outside';
+}
+
+/** What is needed to take back a split or a merge, as long as nobody has changed the notes since. */
+interface Step {
+  id: string;
+  /** Notes that were changed: what they were, and the hash of what they became. */
+  back: { path: string; bytes: Buffer; hash: string }[];
+  made: { path: string; hash: string } | null;
+  binned: { inBin: string; path: string } | null;
 }
 
 const isTextFile = (p: string): boolean => isNote(p) || isPinnwandPath(p) || isJsonCanvasPath(p);
@@ -587,30 +596,138 @@ export class Vault extends EventEmitter<{ change: [VaultChange] }> {
 
   /** Puts a note, file or folder into the bin inside the vault. Nothing is erased. */
   trash(raw: string): Promise<string> {
-    return this.change(async () => {
-      const p = checkPath(raw);
-      const isFolder = this.folders.has(p);
-      const path = isFolder ? p : this.existing(p);
-      if (!isFolder && !this.files.has(path)) throw new HomeError('not_found', `„${path}“ gibt es nicht.`);
-      const bin = join(this.root, TRASH);
-      await mkdir(bin, { recursive: true });
-      if (!isInside(this.root, await realpath(bin))) throw new HomeError('invalid_path', 'Der Papierkorb führt aus dem Notizordner hinaus.');
-      let target = join(bin, basename(path));
-      for (let i = 2; await exists(target); i++) {
-        const name = basename(path);
-        const dot = name.lastIndexOf('.');
-        target = join(bin, dot > 0 && !isFolder ? `${name.slice(0, dot)} ${i}${name.slice(dot)}` : `${name} ${i}`);
+    return this.change(() => this.toBin(raw));
+  }
+
+  private async toBin(raw: string): Promise<string> {
+    const p = checkPath(raw);
+    const isFolder = this.folders.has(p);
+    const path = isFolder ? p : this.existing(p);
+    if (!isFolder && !this.files.has(path)) throw new HomeError('not_found', `„${path}“ gibt es nicht.`);
+    const bin = join(this.root, TRASH);
+    await mkdir(bin, { recursive: true });
+    if (!isInside(this.root, await realpath(bin))) throw new HomeError('invalid_path', 'Der Papierkorb führt aus dem Notizordner hinaus.');
+    let target = join(bin, basename(path));
+    for (let i = 2; await exists(target); i++) {
+      const name = basename(path);
+      const dot = name.lastIndexOf('.');
+      target = join(bin, dot > 0 && !isFolder ? `${name.slice(0, dot)} ${i}${name.slice(dot)}` : `${name} ${i}`);
+    }
+    const abs = await this.locate(path);
+    await retryBusy(() => rename(abs, target));
+    for (const f of [...this.files.keys()])
+      if (f === path || (isFolder && f.startsWith(`${path}/`))) {
+        this.forget(f);
+        this.touched.add(f);
       }
-      const abs = await this.locate(path);
-      await retryBusy(() => rename(abs, target));
-      for (const f of [...this.files.keys()])
-        if (f === path || (isFolder && f.startsWith(`${path}/`))) {
-          this.forget(f);
-          this.touched.add(f);
+    for (const f of [...this.folders]) if (f === path || f.startsWith(`${path}/`)) this.folders.delete(f);
+    this.touched.add(path);
+    return relative(this.root, target).split(sep).join('/');
+  }
+
+  // ---- a part of a note becomes one of its own, and two become one
+
+  private lastStep: Step | null = null;
+
+  /** `base`: the hash of the text the places mean. Both notes are written, or none stays changed. */
+  splitOff(raw: string, base: string, from: number, to: number, wanted: string): Promise<{ path: string; step: string }> {
+    return this.change(async () => {
+      const path = this.existing(this.notePath(raw));
+      const old = await this.load(path);
+      if (sha(old.bytes) !== base) throw new HomeError('conflict', 'Die Notiz hat sich gerade geändert. Bitte noch einmal markieren.');
+      const target = await this.freeName(this.notePath(wanted));
+      const part = takePart(old.decoded.text, from, to, this.index.linkText(path, target));
+      if (!part) throw new HomeError('invalid_input', 'Hier ist kein Text ausgewählt.');
+      const made = await this.put(target, part.text, null);
+      try {
+        await this.history?.keep(path, old.bytes, true);
+        const now = await this.put(path, withoutPart(old.decoded.text, part, this.index.linkText(target, path)), old);
+        this.lastStep = { id: randomUUID(), back: [{ path, bytes: old.bytes, hash: now.hash }], made: { path: target, hash: made.hash }, binned: null };
+      } catch (e) {
+        await this.toBin(target).catch(() => undefined);
+        throw e;
+      }
+      return { path: target, step: this.lastStep.id };
+    });
+  }
+
+  /** Puts a note at the end of another and into the bin. Links to it then lead to the other one. */
+  joinInto(rawFrom: string, rawInto: string, opts: { relink?: boolean } = {}): Promise<{ path: string; inBin: string; step: string; relinked: string[]; failed: string[] }> {
+    return this.change(async () => {
+      const [from, into] = [this.existing(this.notePath(rawFrom)), this.existing(this.notePath(rawInto))];
+      if (from === into || !isNote(from) || !isNote(into)) throw new HomeError('invalid_input', 'Zusammenführen lassen sich zwei verschiedene Notizen.');
+      const [a, b] = [await this.load(from), await this.load(into)];
+      const resolve = (t: string, s: string): string | null => this.index.resolve(t, s);
+      /** The links of a text that stands in `source`, those to the old note turned to the other one, seen from `at`. */
+      const turned = (text: string, meta: NoteMeta, source: string, at = source): string => {
+        const want = new Map<string, string>();
+        for (const r of [...meta.links, ...meta.embeds]) {
+          const to = r.target === '' ? null : resolve(r.target, source);
+          if (to !== null) want.set(r.target, to === from ? into : to);
         }
-      for (const f of [...this.folders]) if (f === path || f.startsWith(`${path}/`)) this.folders.delete(f);
-      this.touched.add(path);
-      return relative(this.root, target).split(sep).join('/');
+        return relink(text, meta, at, want, resolve, (t, s) => this.index.linkText(t, s));
+      };
+      const text = joinNotes(turned(b.decoded.text, extractMeta(b.decoded.text), into), turned(a.decoded.text, extractMeta(a.decoded.text), from, into));
+      if (text === null) throw new HomeError('invalid_input', 'Die Eigenschaften am Anfang einer der beiden Notizen sind nicht richtig geschrieben. Bitte zuerst dort berichtigen.');
+      const back: Step['back'] = [];
+      const set = async (path: string, next: string, old: { bytes: Buffer; decoded: Decoded }): Promise<void> => {
+        await this.history?.keep(path, old.bytes, true);
+        back.push({ path, bytes: old.bytes, hash: (await this.put(path, next, old)).hash });
+      };
+      const relinked: string[] = [];
+      const failed: string[] = [];
+      let inBin: string;
+      try {
+        await this.history?.keep(from, a.bytes, true);
+        await set(into, text, b);
+        const leads = (n: IndexedNote): boolean => [...n.meta.links, ...n.meta.embeds].some((r) => r.target !== '' && resolve(r.target, n.path) === from);
+        const others = opts.relink === false ? [] : [...this.index.notes.values()].filter((n) => n.path !== from && n.path !== into && leads(n));
+        for (const n of others) {
+          try {
+            const next = isJsonCanvasPath(n.path) ? moveOnBoard(n.content, new Map([[from, into]]), (t, m) => turned(t, m, n.path)) : isNote(n.path) ? turned(n.content, n.meta, n.path) : null;
+            if (next === null || next === n.content) continue;
+            const old = await this.load(n.path);
+            // Changed on disk since it was read: better a broken link than a lost text.
+            if (old.decoded.text !== n.content) failed.push(n.path);
+            else {
+              await set(n.path, next, old);
+              relinked.push(n.path);
+            }
+          } catch {
+            failed.push(n.path);
+          }
+        }
+        inBin = await this.toBin(from);
+      } catch (e) {
+        const stuck: string[] = [];
+        for (const s of back) await this.store(s.path, s.bytes).catch(() => stuck.push(s.path));
+        // What it was is in the history of each: that was written before anything else.
+        if (stuck.length > 0) throw new HomeError('busy', `Das Zusammenführen ist abgebrochen, und ${stuck.map((p) => `„${p}“`).join(', ')} ließ sich nicht zurücksetzen. Der frühere Stand steht im Verlauf.`);
+        throw e;
+      }
+      this.lastStep = { id: randomUUID(), back, made: null, binned: { inBin, path: from } };
+      return { path: into, inBin, step: this.lastStep.id, relinked, failed };
+    });
+  }
+
+  /** Takes the last split or merge back. When one of the notes has changed since, nothing is touched. */
+  stepBack(id: string): Promise<{ inBin: string | null; made: string | null }> {
+    return this.change(async () => {
+      const s = this.lastStep;
+      if (s?.id !== id) throw new HomeError('not_found', 'Das lässt sich nicht mehr zurücknehmen. Der frühere Stand steht im Verlauf der Notiz.');
+      for (const x of [...s.back, ...(s.made ? [s.made] : [])]) {
+        const now = await this.bytes(x.path);
+        if (!now || sha(now) !== x.hash) throw new HomeError('conflict', 'Eine der Notizen wurde inzwischen geändert. Der frühere Stand steht in ihrem Verlauf.');
+      }
+      if (s.binned && !(await exists(join(this.root, s.binned.inBin)))) throw new HomeError('not_found', 'Die alte Notiz liegt nicht mehr im Papierkorb.');
+      this.lastStep = null;
+      for (const x of s.back) {
+        const now = await this.bytes(x.path);
+        if (now) await this.history?.keep(x.path, now, true);
+        await this.store(x.path, x.bytes);
+      }
+      if (s.binned) await this.fromBin(s.binned.inBin, s.binned.path);
+      return { inBin: s.made && (await this.toBin(s.made.path)), made: s.made?.path ?? null };
     });
   }
 
@@ -637,19 +754,21 @@ export class Vault extends EventEmitter<{ change: [VaultChange] }> {
 
   /** Takes something back out of the bin (undo right after deleting). */
   untrash(inBin: string, raw: string): Promise<string> {
-    return this.change(async () => {
-      const name = checkPath(inBin.replace(/^\.trash\//, ''));
-      if (name.includes('/')) throw new HomeError('invalid_path', 'Das liegt nicht im Papierkorb.');
-      const source = join(this.root, TRASH, name);
-      if (!(await exists(source))) throw new HomeError('not_found', 'Das liegt nicht mehr im Papierkorb.');
-      const path = await this.freeName(checkPath(raw));
-      const abs = await this.locate(path);
-      await this.makeFolder(path);
-      await retryBusy(() => rename(source, abs));
-      for (const p of await this.scan()) this.touched.add(p);
-      this.touched.add(path);
-      return path;
-    });
+    return this.change(() => this.fromBin(inBin, raw));
+  }
+
+  private async fromBin(inBin: string, raw: string): Promise<string> {
+    const name = checkPath(inBin.replace(/^\.trash\//, ''));
+    if (name.includes('/')) throw new HomeError('invalid_path', 'Das liegt nicht im Papierkorb.');
+    const source = join(this.root, TRASH, name);
+    if (!(await exists(source))) throw new HomeError('not_found', 'Das liegt nicht mehr im Papierkorb.');
+    const path = await this.freeName(checkPath(raw));
+    const abs = await this.locate(path);
+    await this.makeFolder(path);
+    await retryBusy(() => rename(source, abs));
+    for (const p of await this.scan()) this.touched.add(p);
+    this.touched.add(path);
+    return path;
   }
 
   /** Leftovers of writes that a crash interrupted. Only our own names, only older than a day. */

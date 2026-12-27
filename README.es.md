@@ -10,7 +10,8 @@ Notas en tu propio ordenador: archivos Markdown normales en una carpeta que tú 
 
 ## Qué hace
 
-- **Escribir y encontrar notas:** Markdown con vista previa, `[[enlaces]]`, etiquetas, plantillas, notas diarias, esquema y grafo. Imágenes, sonido, vídeo y PDF aparecen en la nota. Ctrl K busca en todas las notas y encuentra cada función.
+- **Escribir y encontrar notas:** Markdown con vista previa, `[[enlaces]]`, etiquetas, plantillas, notas diarias, notas al pie, esquema y grafo. «/» abre un menú para insertar mientras escribes. Imágenes, sonido, vídeo y PDF aparecen en la nota. Ctrl K busca en todas las notas y encuentra cada función.
+- **Ver las relaciones:** Un árbol de carpetas que muestras y ocultas junto a la nota. Una vista previa cuando el ratón queda sobre un enlace. Debajo de cada nota ves adónde lleva, qué enlaza con ella y dónde aparece su nombre sin enlace. Una sección puede convertirse en nota propia y dos notas pueden unirse. Las funciones nuevas tienen su propio interruptor en Ajustes, Módulos.
 - **Ordenar:** varios espacios como «Privado» o «Recetas», cada uno con su nombre, color y carpeta. Las palabras clave aparecen solas, sin cambiar tus notas.
 - **Planificar:** tareas con fecha y recordatorio, calendario, tableros con tarjetas y notas rápidas desde cualquier programa.
 - **Encontrar texto en imágenes y PDF**, en tu propio ordenador.
@@ -56,7 +57,7 @@ Sin probar todavía: lápiz y pantalla táctil, muchos tipos de NAS, lectores de
 
 ## Privacidad y seguridad
 
-Sin cuenta, sin telemetría, sin búsqueda de actualizaciones. Solo hay conexiones para lo que tú activas; [PRIVACY.md](PRIVACY.md) (inglés) y la [página](https://backsaide.github.io/backsAIde-Home/es/#privacy) las enumeran. Lo que lee un agente de IA va a su proveedor. Informa de fallos de seguridad en privado, ver [SECURITY.md](SECURITY.md).
+**Tal como se entrega, backsAIde Home no accede a internet, solo cuando tú lo pides.** Sin cuenta, sin telemetría. Busca una versión nueva solo cuando haces clic, o una vez al día si lo activas. Solo hay conexiones para lo que activas o pulsas; [PRIVACY.md](PRIVACY.md) (inglés) y la [página](https://backsaide.github.io/backsAIde-Home/es/#privacy) las enumeran. Lo que lee un agente de IA va a su proveedor. Informa de fallos de seguridad en privado, ver [SECURITY.md](SECURITY.md).
 
 ## Compilarlo tú mismo
 

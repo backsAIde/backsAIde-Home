@@ -2,6 +2,23 @@
 
 0.7.0 ist die erste öffentliche Fassung. Interne Stände davor tragen ein „I“ hinter der Nummer.
 
+## 0.8.0 Beta (27.12.2026)
+
+Jede neue Funktion hat einen eigenen Schalter unter Einstellungen, Module oder Aussehen.
+
+- **Ordnerbaum** neben der Notiz, ein- und ausblendbar mit dem Knopf links oben oder Strg Umschalt E. Verschieben durch Ziehen, mit Rückgängig
+- **Seitenvorschau**, wenn die Maus auf einem Link ruht
+- **Menü mit „/“** beim Schreiben: Überschrift, Tabelle, Datum, Vorlage und mehr
+- **Auslagern und zusammenführen:** ein Abschnitt wird eine eigene Notiz, zwei Notizen werden eine. Verweise ziehen mit, ein Klick nimmt es zurück
+- **Fußnoten** in der Leseansicht, mit Sprung hin und zurück
+- **Verweise und Erwähnungen:** wohin eine Notiz führt und wo ein Notizname ohne Link steht
+- **Neue Version suchen** unter Einstellungen, Über, nur auf Klick oder einmal am Tag, wenn du es einschaltest. Unter Windows lädt, prüft und installiert Home sie auf deinen Klick. In der Auslieferung greift das Programm nicht auf das Internet zu
+- **Notizen aus backsAIde übernehmen:** Der Export des Servers kommt mit Ordnern, Anhängen und Pinnwänden herüber, die Texte bleiben Zeichen für Zeichen gleich
+- Behoben: Kurz nach einer Änderung konnte ein Klick in der Übersicht die falsche Notiz öffnen, weil sich die Liste gerade neu sortierte
+- Behoben: Bilder und Links in einer Notiz auf der Pinnwand wurden vom Ort der Pinnwand aus gesucht
+- Einschaltbar: Überschriften und Listen einklappen, Zeilennummern, Einrückungslinien, begrenzte Lesebreite, Karten der Pinnwand ausrichten, beim Löschen nach Anhängen fragen
+- Einstellbar: Notizen zum Lesen oder Schreiben öffnen, Datum und Uhrzeit in Vorlagen, Ordner von Suche und Graph ausnehmen
+
 ## 0.7.1 Beta (27.12.2026)
 
 - Links in der Leseansicht gehen auch mit Tab und Eingabetaste

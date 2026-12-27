@@ -6,6 +6,8 @@ Beta · Windows, Linux and Mac
 
 backsAIde Home keeps your notes on your own computer. Every note is an ordinary text file in a folder you choose. There is no account and no server.
 
+**As delivered, backsAIde Home does not access the internet, only when you ask for it.** Where something needs a connection, it says so.
+
 **This is a beta.** Much has been checked, but not everything on every computer. So set up a backup first (chapter “Backing up and restoring”). Report problems at github.com/backsAIde/backsAIde-Home/issues. Do not put private notes there.
 
 Not tested yet: pen and touch, many kinds of NAS, screen readers, very old computers, and signing in to every AI provider. On a Mac, only a test computer has started the program so far.
@@ -45,7 +47,12 @@ On Linux, Home remembers the passwords of mailboxes only when a keyring is runni
 
 ### New versions and removing it
 
-Install new versions over the old one. Notes and settings stay. Home does not look for new versions by itself. When you uninstall it, your notes stay where they are.
+Under Settings, About, “Check for a new version” asks GitHub once. “Check once a day” is off as delivered. GitHub learns your IP address, but nothing from your notes.
+
+- **Windows:** “Download” fetches the package and checks that the maker signed it. “Install” saves everything, installs and starts Home again. Neither ever happens by itself.
+- **Linux and Mac:** “To the download page” opens the page in your browser. Install the new version over the old one.
+
+Notes and settings stay. When you uninstall Home, your notes stay where they are.
 
 ## The first start
 
@@ -58,6 +65,17 @@ You change the language of the program under Settings, Appearance: German, Engli
 
 All functions have an icon at the top of the window. **Ctrl K** opens the search. It finds notes, and every function when you type its name. On a Mac, use the command key ⌘ instead of Ctrl everywhere.
 
+### Taking over notes from backsAIde
+
+You have a backsAIde server and want its notes in Home? It takes two steps:
+
+1. Open backsAIde in the browser. In the menu, click **About backsAIde and export**, then **Download export**. You get a ZIP file.
+2. In Home, open the settings, **Notes folder**, and choose **file** next to **Import notes**. Pick the ZIP file.
+
+The notes are then in a new folder, with their folders, attachments and canvases. Your server and the notes you already have stay as they are. Views from backsAIde come along as files, but Home does not show them. The date of change is the day of the export.
+
+This is a single copy: Home and the server do not sync afterwards. The ZIP file is not encrypted. Delete it when you no longer need it.
+
 ## Writing notes
 
 - **Ctrl N** creates a new note. It is saved by itself.
@@ -68,6 +86,28 @@ All functions have an icon at the top of the window. **Ctrl K** opens the search
 - The history shows earlier versions of every note and brings them back.
 
 When another program changes the same note, neither version is lost. Home asks you which one counts.
+
+### Folders beside the note
+
+The button at the top left, or **Ctrl Shift E**, shows and hides the folder tree. Drag a note to move it. A right click shows what else you can do. Drag the edge of the tree to make it wider or narrower.
+
+### Links and mentions
+
+- Rest the mouse on a link to see the beginning of the note. While writing, hold Ctrl as well.
+- Below the note you see where it leads, what links to it, and where its name stands without a link. “Link” turns such a name into a link.
+
+### Extract and merge
+
+Both are under “More functions” (three dots) and in the search.
+
+- **Extract as a note of its own:** Select the text. Without a selection Home takes the section the cursor is in. A link stays in the old place.
+- **Merge with another note:** The text goes to the end of the other note, links follow, and the old note is then in the bin.
+
+Right afterwards, “Undo” takes everything back. Later, use the history.
+
+### Turning functions on and off
+
+Under Settings, Modules, each of these functions has a switch. There you also turn on folding headings and lists, aligning cards, and the question about attachments when you delete a note. Line numbers, indent guides and a limited reading width are under Appearance. No switch changes your notes.
 
 ### Spaces
 
@@ -146,7 +186,8 @@ This module finds notes that say the same thing in other words. Load it under Se
 ## Security and privacy
 
 - Notes are stored **unencrypted** in your folder. The start password only locks the program. To encrypt the disk, use BitLocker (Windows), LUKS (Linux) or FileVault (Mac).
-- Home sends nothing by itself. It connects only for what you switch on: mailbox, agent, module, web page, dictionary, news from GitHub.
+- **As delivered, backsAIde Home does not access the internet, only when you ask for it.** It connects only for what you switch on or click: mailbox, agent, module, web page, dictionary, news from GitHub, new version.
+- Under Settings, Notes, you leave folders out of the search, the keywords and the graph. This is no protection: they stay visible in the overview.
 - All details are in the file PRIVACY.md of the project.
 
 ## Where things are
@@ -171,6 +212,8 @@ This module finds notes that say the same thing in other words. Load it under Se
 | Ctrl J | Agents |
 | Ctrl M | E-mails |
 | Ctrl E | Write or read |
+| Ctrl Shift E | Show or hide the folder tree |
+| Ctrl Shift X | Fold or unfold a section |
 | F8 | Control by voice |
 | F9 | Dictate |
 | Ctrl Comma | Settings |

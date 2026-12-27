@@ -169,6 +169,40 @@ test('import copies a vault byte for byte and leaves the source alone', async (t
   await h.stop();
 });
 
+test('an export of the backsAIde server comes over as it is, its boards as boards', async (t) => {
+  const src = await temp(t);
+  const board = JSON.stringify({ format: 'backsaide-pinnwand', version: 1, karten: [{ id: 'k', art: 'datei', datei: 'P/Start.md', x: 0, y: 0, breite: 200, hoehe: 80 }, { id: 'b', art: 'datei', datei: 'turm.png', x: 0, y: 200, breite: 200, hoehe: 80 }, { id: 'f', art: 'datei', datei: 'Fehlt.md', x: 0, y: 400, breite: 200, hoehe: 80 }], verbindungen: [] });
+  const files: Record<string, string> = {
+    'LIES-MICH.txt': 'backsAIde: Übergabe deiner Notizen\r\n',
+    'P/Start.md': '[[Zwei]] [Werte](<../Anhänge/werte.json>) [Seite](../Anh%C3%A4nge/seite.html)\r\n',
+    'P/Tief/Zwei.md': 'zwei ![[turm.png]]\n',
+    'Brett.pinnwand.md': board,
+    'Zweites.pinnwand': board,
+    'Kaputt.pinnwand': '{nein',
+    'Alle.ansicht.md': '{}',
+    'Anhänge/werte.json': '{"a":1}',
+    'Anhänge/seite.html': '<p>Seite</p>',
+    'Anhänge/turm.png': 'p',
+  };
+  await put(src, files);
+  const before = await sums(src);
+  const zip = join(await temp(t), 'aus-dem-server.zip');
+  await writeFile(zip, zipFiles(Object.entries(files).map(([name, d]) => ({ name, data: Buffer.from(d) }))));
+  const h = await Home.start(await temp(t), box, quiet);
+  await h.createVault(await temp(t), 'V');
+  for (const from of [src, zip]) {
+    const r = await h.import(from);
+    assert.deepEqual([r.notes, r.attachments, r.skipped], [2, 7, []]);
+    const got = await sums(join(h.vault.root, r.folder));
+    assert.deepEqual(Object.keys(got).sort(), ['Alle.ansicht', 'Anhänge/seite.html', 'Anhänge/turm.png', 'Anhänge/werte.json', 'Brett.canvas', 'Kaputt.pinnwand', 'P/Start.md', 'P/Tief/Zwei.md', 'Zweites.canvas']);
+    for (const same of ['P/Start.md', 'P/Tief/Zwei.md', 'Anhänge/werte.json', 'Anhänge/seite.html', 'Kaputt.pinnwand']) assert.equal(got[same], before[same], same);
+    const nodes = (JSON.parse(await readFile(join(h.vault.root, r.folder, 'Brett.canvas'), 'utf8')) as { nodes: { type: string; file: string }[] }).nodes;
+    assert.deepEqual(nodes.map((n) => [n.type, n.file]), [['file', `${r.folder}/P/Start.md`], ['file', `${r.folder}/Anhänge/turm.png`], ['file', 'Fehlt.md']]);
+  }
+  assert.deepEqual(await sums(src), before);
+  await h.stop();
+});
+
 test('a damaged settings file is set aside', async (t) => {
   const dir = await temp(t);
   await writeFile(join(dir, 'einstellungen.json'), '{kaputt');

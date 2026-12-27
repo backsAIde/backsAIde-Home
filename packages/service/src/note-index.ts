@@ -1,4 +1,4 @@
-import { extractMeta, foldCase, Forms, fuzzyScore, isJsonCanvasPath, isPinnwandPath, jsonCanvasMeta, keywords, linesWith, LinkResolver, pinnwandMeta, runQuery, parseQuery, QueryError, wordsIn, type Spot, type NoteMeta, type LinkRef, type QueryDoc, type QueryResult, type SortOrder, titleOf } from '@backsaide/core';
+import { dirOf, extractMeta, foldCase, Forms, fuzzyScore, isJsonCanvasPath, isPinnwandPath, jsonCanvasMeta, keywords, linesWith, LinkResolver, mentionsOf, NameBook, namePattern, pinnwandMeta, runQuery, parseQuery, QueryError, wordsIn, type Mention, type Spot, type NoteMeta, type LinkRef, type QueryDoc, type QueryResult, type SortOrder, titleOf } from '@backsaide/core';
 import { HomeError } from './errors.js';
 
 export interface IndexedNote extends QueryDoc {
@@ -21,6 +21,14 @@ export interface OutLink {
   target: string;
   path: string | null;
 }
+
+/** A name in a text that is no link: where it stands, and the line around it. */
+export interface Named extends Mention {
+  /** The note that is named, or the one in which the name stands. */
+  path: string;
+  text: string;
+}
+const MENTIONS = 50;
 
 const ORDER = new Intl.Collator('de');
 const isNote = (p: string): boolean => /\.md$/i.test(p);
@@ -46,6 +54,7 @@ export class NoteIndex {
     const meta = isPinnwandPath(path) ? pinnwandMeta(content) : isJsonCanvasPath(path) ? jsonCanvasMeta(content) : extractMeta(content);
     const old = this.notes.get(path);
     this.known = null;
+    if (!old || String(old.meta.aliases) !== String(meta.aliases)) this.book = null;
     this.notes.set(path, { path, content, mtime, ctime, meta, key: {} });
     // Typing rarely touches a link; then everything known about links still holds.
     if (old && targets(old.meta) === targets(meta)) return;
@@ -61,6 +70,7 @@ export class NoteIndex {
   remove(path: string): void {
     this.notes.delete(path);
     this.known = null;
+    this.book = null;
     this.resolver.remove(path);
     this.incoming = null;
   }
@@ -110,6 +120,43 @@ export class NoteIndex {
     const seen = new Map<string, OutLink>();
     for (const r of refsOf(n.meta)) if (r.target && !seen.has(r.target)) seen.set(r.target, { target: r.target, path: this.resolver.resolve(r.target, path) });
     return [...seen.values()];
+  }
+
+  /** Files that no other note uses. One whose name stands anywhere else, even without a link, counts as used. */
+  onlyIn(path: string): string[] {
+    const mine = new Set(this.outgoing(path).flatMap((o) => (o.path && !isNote(o.path) && !isJsonCanvasPath(o.path) ? [o.path] : [])));
+    return [...mine].filter((f) => {
+      const by = this.links().get(f);
+      if (by?.size !== 1 || !by.has(path)) return false;
+      const name = f.slice(f.lastIndexOf('/') + 1);
+      const coded = encodeURI(name);
+      return ![...this.notes.values()].some((n) => n.path !== path && (n.content.includes(name) || n.content.includes(coded)));
+    });
+  }
+
+  private book: NameBook | null = null;
+  private names(): NameBook {
+    return (this.book ??= new NameBook([...this.notes.values()].filter((n) => isNote(n.path)).flatMap((n) => [titleOf(n.path), ...n.meta.aliases].map((name) => ({ name, path: n.path })))));
+  }
+
+  /** Names of other notes that stand in this one without a link, and places in others that name this one. */
+  mentions(path: string, among: (path: string) => boolean = () => true): { here: Named[]; there: Named[] } {
+    const n = this.notes.get(path);
+    if (!n || !isNote(path)) return { here: [], there: [] };
+    const linked = new Set([path, ...this.outgoing(path).flatMap((o) => (o.path ? [o.path] : []))]);
+    const lineOf = (text: string, line: number): string => (text.split('\n')[line] ?? '').trim().slice(0, 300);
+    const here = this.names().find(n.content, linked).filter((m) => among(m.path)).slice(0, MENTIONS).map((m) => ({ ...m, text: lineOf(n.content, m.line) }));
+    const there: Named[] = [];
+    const names = namePattern([titleOf(path), ...n.meta.aliases]);
+    if (names)
+      for (const o of this.notes.values()) {
+        if (there.length >= MENTIONS) break;
+        if (o.path === path || !isNote(o.path) || !among(o.path)) continue;
+        for (const m of mentionsOf(o.content, names, 3)) there.push({ ...m, path: o.path, text: lineOf(o.content, m.line) });
+      }
+    // The nearest first: what lies in the same folder is most likely meant.
+    const near = (x: Named): number => Number(dirOf(x.path) !== dirOf(path));
+    return { here, there: there.sort((a, b) => near(a) - near(b) || ORDER.compare(a.path, b.path) || a.line - b.line) };
   }
 
   /** Where every link of every note leads right now; `follow` maps files that are about to move to their new path. */

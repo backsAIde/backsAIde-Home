@@ -7,7 +7,7 @@ import { HomeError } from './errors.js';
 import type { Home } from './home.js';
 import { providerFor, type MailAccount, type MailServer } from './mail/accounts.js';
 import type { Outgoing } from './mail/service.js';
-import { COLOURS, EVERY, THEMES, type Appearance, type NoteSettings } from './settings.js';
+import { COLOURS, defaults, EVERY, OPENS, SORTS, THEMES, type Appearance, type Functions, type NoteSettings, type TreeState } from './settings.js';
 
 /**
  * Everything the window may ask for. Paths of the computer (vault folder, backup place, import source) are not in here:
@@ -50,9 +50,23 @@ const appearance = (v: unknown): Partial<Appearance> => {
 const notes = (v: unknown): Partial<NoteSettings> => {
   const o = obj(v);
   const out: Partial<NoteSettings> = {};
-  for (const k of ['attachments', 'newNotes', 'dailyFolder', 'dailyFormat', 'dailyTemplate', 'templates'] as const) if (o[k] !== undefined) out[k] = str(o[k], 400);
+  for (const k of ['attachments', 'newNotes', 'dailyFolder', 'dailyFormat', 'dailyTemplate', 'templates', 'templateDate', 'templateTime'] as const) if (o[k] !== undefined) out[k] = str(o[k], 400);
   for (const k of ['relink', 'spellcheck', 'readFiles', 'clipper'] as const) if (o[k] !== undefined) out[k] = bool(o[k]);
+  if (o.opens !== undefined) out.opens = one(OPENS, o.opens);
   return out;
+};
+const FUNCTIONS = Object.keys(defaults().functions) as (keyof Functions)[];
+const functions = (v: unknown): Partial<Functions> => {
+  const o = obj(v);
+  return Object.fromEntries(FUNCTIONS.filter((k) => o[k] !== undefined).map((k) => [k, bool(o[k])]));
+};
+const tree = (v: unknown): Partial<TreeState> => {
+  const o = obj(v);
+  return { ...(o.open === undefined ? {} : { open: bool(o.open) }), ...(o.width === undefined ? {} : { width: num(o.width) }), ...(o.sort === undefined ? {} : { sort: one(SORTS, o.sort) }), ...(o.folders === undefined ? {} : { folders: list(o.folders, (x) => str(x), 5000) }) };
+};
+const mention = (v: unknown): { line: number; at: number; word: string } => {
+  const o = obj(v);
+  return { line: num(o.line), at: num(o.at), word: str(o.word, 400) };
 };
 
 const day = (v: unknown): Date => {
@@ -96,6 +110,10 @@ const METHODS = {
   setPassword: (h: Home, old: unknown, next: unknown) => h.setPassword(str(old), strOrNull(next)),
   setAppearance: (h: Home, a: unknown) => h.setAppearance(appearance(a)),
   setNotes: (h: Home, n: unknown) => h.setNotes(notes(n)),
+  setFunctions: (h: Home, f: unknown) => h.setFunctions(functions(f)),
+  setTree: (h: Home, t: unknown) => h.setTree(tree(t)),
+  setIgnored: (h: Home, folders: unknown) => h.setIgnored(list(folders, (x) => str(x), 200)),
+  updatesDaily: (h: Home, on: unknown) => h.setUpdates({ daily: bool(on) }),
   setBackground: (h: Home, on: unknown) => h.setBackground(bool(on)),
 
   list: async (h: Home) => h.list(),
@@ -109,6 +127,13 @@ const METHODS = {
   newFolder: (h: Home, path: unknown) => h.vault.createFolder(str(path)),
   move: (h: Home, from: unknown, to: unknown) => h.move(str(from), str(to)),
   trash: (h: Home, path: unknown) => h.trash(str(path)),
+  splitNote: (h: Home, path: unknown, base: unknown, from: unknown, to: unknown, title: unknown) => h.splitNote(str(path), str(base, 64), num(from), num(to), str(title, 400)),
+  joinNote: (h: Home, from: unknown, into: unknown) => h.joinNote(str(from), str(into)),
+  stepBack: (h: Home, step: unknown) => h.stepBack(str(step, 40)),
+  peek: async (h: Home, target: unknown, sub: unknown, source: unknown) => h.peek(str(target), str(sub), str(source)),
+  around: async (h: Home, path: unknown) => h.around(str(path)),
+  linkName: (h: Home, path: unknown, m: unknown, to: unknown) => h.linkName(str(path), mention(m), str(to)),
+  onlyIn: async (h: Home, path: unknown) => h.onlyIn(str(path)),
   binList: (h: Home) => h.binList(),
   binSearch: (h: Home, q: unknown) => h.binSearch(str(q)),
   binRestore: (h: Home, name: unknown) => h.binRestore(str(name, 400)),
@@ -139,7 +164,7 @@ const METHODS = {
   forgetArea: (h: Home, path: unknown) => h.forgetArea(str(path)),
   setFolderColour: (h: Home, path: unknown, c: unknown) => h.setFolderColour(str(path), hexOrNull(c)),
   searchOthers: (h: Home, q: unknown) => h.searchOthers(str(q)),
-  graph: async (h: Home) => h.vault.index.graph(),
+  graph: async (h: Home) => h.graph(),
   history: (h: Home, path: unknown) => h.history(str(path)),
   historyRead: (h: Home, path: unknown, id: unknown) => h.historyRead(str(path), str(id, 40)),
 
@@ -230,7 +255,7 @@ const METHODS = {
   quickAdd: (h: Home, text: unknown) => h.quickNote(str(text, 1_000_000), false, 'tag'),
   appendLine: (h: Home, path: unknown, line: unknown) => h.appendLine(str(path), str(line, 1_000_000)),
 
-  meaning: (h: Home, q: unknown) => h.meaning.search(str(q), 8),
+  meaning: (h: Home, q: unknown) => h.near(str(q)),
   similar: async (h: Home, path: unknown) => h.meaning.similar(str(path), 6),
   meaningState: async (h: Home) => ({ ...h.meaning.state(), battery: h.textState().battery }),
 

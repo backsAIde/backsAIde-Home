@@ -18,6 +18,10 @@ export interface WebWish {
   headers: Record<string, string>;
   /** Computers of the own network may be asked. */
   home: boolean;
+  /** Hears how much has arrived. */
+  part?: (n: number) => void;
+  /** Breaks it off. */
+  stop?: AbortSignal;
 }
 export type WebGet = (url: URL, wish: WebWish) => Promise<WebAnswer>;
 
@@ -57,7 +61,7 @@ export const leadsHome = (host: string): Promise<boolean> =>
 export const webGet =
   (agent: string): WebGet =>
   async (url, wish) => {
-    const cut = AbortSignal.timeout(wish.ms);
+    const cut = AbortSignal.any([AbortSignal.timeout(wish.ms), ...(wish.stop ? [wish.stop] : [])]);
     let at = url;
     for (let hop = 0; hop < HOPS; hop++) {
       if (!/^https?:$/.test(at.protocol) || (!wish.home && atHome(at.hostname))) throw refused();
@@ -90,6 +94,7 @@ export const webGet =
           n += p.length;
           if (n > wish.most) throw new HomeError('too_large', 'Das ist zu groß zum Sammeln.');
           parts.push(p);
+          wish.part?.(n);
         }
       } finally {
         r.destroy();

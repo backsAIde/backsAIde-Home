@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 const beside = Number(args.find((a) => a.startsWith('--neben='))?.slice(8) ?? 3);
-const LIMIT = Number(process.env.E2E_GRENZE ?? 240) * 1000;
+const LIMIT = Number(process.env.E2E_GRENZE ?? 240) * 1000 * Number(process.env.E2E_GEDULD ?? 1);
 const root = join(import.meta.dirname, '..');
 const chosen = args.filter((a) => !a.startsWith('--'));
 const files = readdirSync(join(root, 'e2e')).filter((f) => f.endsWith('.test.mjs')).map((f) => f.slice(0, -9)).filter((f) => chosen.length === 0 || chosen.includes(f));

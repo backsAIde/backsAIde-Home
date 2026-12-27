@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { LANG, LANGS, type Lang, boardText, changeTask, cleanTagName, dirOf, EMPTY_BOARD, formatDate, isDay, isJsonCanvasPath, nextDate, noteName, periodicPath, renameTag, renderTemplate, replaceLine, setNoteProperty, tickTask, titleOf, withoutRepeat, type SortOrder, type TaskChange, addEntry, linesWith, sameWord, tickEntry, wordsIn } from '@backsaide/core';
+import { LANG, LANGS, type Lang, boardText, changeTask, cleanTagName, dirOf, EMPTY_BOARD, formatDate, isDay, isJsonCanvasPath, nextDate, noteName, periodicPath, renameTag, renderTemplate, replaceLine, resolveSubpath, setNoteProperty, tickTask, titleOf, withoutRepeat, type SortOrder, type TaskChange, addEntry, bareLines, linesWith, sameWord, tickEntry, wordsIn, linkMention, type Mention } from '@backsaide/core';
 import { again, agenda, EVENT, reminders, type Again, type Agenda, type Reminder, type RemindSettings } from './agenda.js';
 import { Agents, type AgentOptions } from './agents/agents.js';
 import { BackupTarget, type BackupInfo, type BackupResult, type RestorePlan } from './backup.js';
@@ -15,14 +15,14 @@ import { importInto, type ImportReport } from './import.js';
 import { Mailboxes } from './mail/mailboxes.js';
 import { fileName, mailNote } from './mail/parse.js';
 import type { OutFile } from './mail/service.js';
-import { isNote, type Keyword } from './note-index.js';
+import { isNote, type Keyword, type Named, type OutLink } from './note-index.js';
 import { CLIP_FOLDER, clipNote, ClipServer, fetchPage, withPictures, type ClipOptions } from './clip.js';
 import { Embedder } from './embedder.js';
-import { Meaning, type Embeds } from './meaning.js';
+import { Meaning, type Embeds, type MeaningHit } from './meaning.js';
 import { Modules, type ModuleId, type ModuleOptions } from './modules.js';
 import { due, fixedTime, type Planner } from './schedule.js';
 import { colourOk } from './agents/access.js';
-import { clampBefore, clampShare, clampSize, cleanDays, COLOURS, EVERY, keysOk, SettingsFile, THEMES, timeOk, type Appearance, type KnownVault, type NoteSettings, type PublicSettings, type QuickSettings } from './settings.js';
+import { clampBefore, clampShare, clampSize, cleanDays, COLOURS, EVERY, keysOk, SettingsFile, THEMES, timeOk, type Appearance, type KnownVault, type NoteSettings, type PublicSettings, type QuickSettings, cleanIgnored, cleanTree, defaults, treeDefaults, type Functions, type TreeState } from './settings.js';
 import { bare, Texts, wordsOf, type ReadText, type TextHit } from './texts.js';
 import { Vault, type NoteText, type VaultChange } from './vault.js';
 
@@ -59,10 +59,19 @@ const BIN_HITS = 20;
 const THREADS = Math.max(2, Math.min(8, availableParallelism()));
 const areaOf = (v: KnownVault): Area => ({ name: v.name ?? basename(v.path), path: v.path, colour: v.colour ?? null });
 
+/** What a note leads to and is named by, apart from the notes that link to it. */
+export interface Around {
+  to: OutLink[];
+  here: Named[];
+  there: Named[];
+}
+/** So much of a note is shown when the mouse rests on a link. */
+const PEEK = 6000;
+
 export interface HomeState {
   locked: boolean;
   settings: PublicSettings;
-  vault: (Area & { pinned: string[]; folders: Record<string, string> }) | null;
+  vault: (Area & { pinned: string[]; folders: Record<string, string>; tree: TreeState; ignored: string[] }) | null;
   /** Name of the folder that is being read right now. */
   opening: string | null;
   /** Why the vault of last time is not open, for example a stick that is not plugged in. */
@@ -254,7 +263,7 @@ export class Home extends EventEmitter<Events> {
     return {
       locked: false,
       settings: this.file.public(),
-      vault: this.vaultNow && { ...areaOf(this.entry() ?? { id: '', path: this.vaultNow.root }), path: this.vaultNow.root, pinned: [...(this.entry()?.pinned ?? [])], folders: { ...this.entry()?.folders } },
+      vault: this.vaultNow && { ...areaOf(this.entry() ?? { id: '', path: this.vaultNow.root }), path: this.vaultNow.root, pinned: [...(this.entry()?.pinned ?? [])], folders: { ...this.entry()?.folders }, tree: this.entry()?.tree ?? treeDefaults(), ignored: this.entry()?.ignored ?? [] },
       opening: this.opening && basename(this.opening),
       problem: this.problem,
       recent: s.vaults.map(areaOf),
@@ -286,6 +295,29 @@ export class Home extends EventEmitter<Events> {
     await this.changed();
   }
 
+  async setFunctions(f: Partial<Functions>): Promise<void> {
+    Object.assign(this.file.value.functions, f);
+    await this.changed();
+  }
+
+  /** The folders beside the note: whether they are shown, how wide, and what is unfolded. */
+  async setTree(t: Partial<TreeState>): Promise<void> {
+    const v = this.entry();
+    if (!v) return;
+    const next = cleanTree({ ...(v.tree ?? treeDefaults()), ...t });
+    v.tree = { ...next, folders: next.folders.filter((f) => this.vault.folders.has(f)) };
+    await this.changed();
+  }
+
+  async setIgnored(folders: string[]): Promise<void> {
+    const v = this.entry();
+    if (!v) return;
+    v.ignored = cleanIgnored(folders).filter((f) => this.vault.folders.has(f));
+    await this.changed();
+  }
+  /** Whether a note is looked at by the search, the keywords and the graph. */
+  private readonly looks = (path: string): boolean => !this.entry()?.ignored?.some((f) => path.startsWith(`${f}/`));
+
   async setNotes(n: Partial<NoteSettings>): Promise<void> {
     const v = this.file.value.notes;
     for (const k of ['attachments', 'newNotes', 'dailyFolder', 'dailyTemplate', 'templates'] as const) {
@@ -296,6 +328,13 @@ export class Home extends EventEmitter<Events> {
       if (!periodicPath(new Date(), { format: n.dailyFormat, folder: '', template: '' }, LANG)) throw new HomeError('invalid_input', 'Aus diesem Datumsformat wird kein gültiger Name.');
       v.dailyFormat = n.dailyFormat;
     }
+    for (const k of ['templateDate', 'templateTime'] as const) {
+      const f = n[k]?.trim();
+      if (f === undefined) continue;
+      if (f.length > 100) throw new HomeError('invalid_input', 'Diese Schreibweise ist zu lang.');
+      v[k] = f || defaults().notes[k];
+    }
+    if (n.opens !== undefined) v.opens = n.opens;
     if (n.relink !== undefined) v.relink = n.relink;
     if (n.spellcheck !== undefined) v.spellcheck = n.spellcheck;
     if (n.clipper !== undefined) {
@@ -502,6 +541,12 @@ export class Home extends EventEmitter<Events> {
   /** Whether closing the window leaves the program running. */
   async setBackground(on: boolean): Promise<void> {
     this.file.value.background = on;
+    await this.changed();
+  }
+
+  /** Whether a new version is looked for once a day, and when that was. */
+  async setUpdates(u: { daily?: boolean; last?: number }): Promise<void> {
+    Object.assign(this.file.value.updates, u);
     await this.changed();
   }
 
@@ -745,7 +790,7 @@ export class Home extends EventEmitter<Events> {
   /** A template filled in for a note. Questions of a template are left as they are written. */
   async template(template: string, forNote: string, date = new Date()): Promise<string> {
     const t = await this.vault.read(template);
-    const r = await renderTemplate(t.text, { title: noteName(forNote), path: forNote, now: new Date(), date, locale: LANG }, async () => null);
+    const r = await renderTemplate(t.text, { title: noteName(forNote), path: forNote, now: new Date(), date, locale: LANG, dateFormat: this.file.value.notes.templateDate, timeFormat: this.file.value.notes.templateTime }, async () => null);
     return r.text;
   }
 
@@ -789,10 +834,12 @@ export class Home extends EventEmitter<Events> {
     const r = await this.vault.move(from, to, { relink: this.file.value.notes.relink });
     const follow = (p: string): string => (p === from || p.startsWith(`${from}/`) ? r.path + p.slice(from.length) : p);
     const coloured = Object.entries(entry?.folders ?? {});
-    if (entry && (entry.pinned?.some((p) => follow(p) !== p) || coloured.some(([p]) => follow(p) !== p) || (entry.agents && follow(entry.agents) !== entry.agents))) {
+    if (entry && (entry.pinned?.some((p) => follow(p) !== p) || coloured.some(([p]) => follow(p) !== p) || (entry.agents && follow(entry.agents) !== entry.agents) || [...(entry.tree?.folders ?? []), ...(entry.ignored ?? [])].some((p) => follow(p) !== p))) {
       entry.pinned = (entry.pinned ?? []).map(follow);
       entry.folders = Object.fromEntries(coloured.map(([p, c]) => [follow(p), c]));
       if (entry.agents) entry.agents = follow(entry.agents);
+      if (entry.tree) entry.tree = { ...entry.tree, folders: entry.tree.folders.map(follow) };
+      if (entry.ignored) entry.ignored = entry.ignored.map(follow);
       await this.changed();
     }
     return r;
@@ -880,12 +927,78 @@ export class Home extends EventEmitter<Events> {
   /** Into the bin of the vault. Where it came from is kept, so that it can go back there. */
   async trash(path: string): Promise<string> {
     const inBin = await this.vault.trash(path);
+    await this.binned(inBin, path);
+    return inBin;
+  }
+  private async binned(inBin: string, path: string): Promise<void> {
     const v = this.entry();
     if (v) {
       v.bin = Object.fromEntries([...Object.entries(v.bin ?? {}), [inBin.replace(/^\.trash\//, ''), path]].slice(-1000));
       await this.changed();
     }
-    return inBin;
+  }
+
+  // ---- parts of notes, and what is around them
+
+  async splitNote(path: string, base: string, from: number, to: number, title: string): Promise<{ path: string; step: string }> {
+    const name = linkable(title.trim()) || 'Unbenannt';
+    return this.vault.splitOff(path, base, from, to, `${dirOf(path) ? `${dirOf(path)}/` : ''}${name}.md`);
+  }
+
+  async joinNote(from: string, into: string): Promise<{ path: string; step: string; relinked: number; failed: number }> {
+    const r = await this.vault.joinInto(from, into, { relink: this.file.value.notes.relink });
+    await this.binned(r.inBin, from);
+    return { path: r.path, step: r.step, relinked: r.relinked.length, failed: r.failed.length };
+  }
+
+  async stepBack(step: string): Promise<void> {
+    const r = await this.vault.stepBack(step);
+    if (r.inBin && r.made) await this.binned(r.inBin, r.made);
+  }
+
+  /** The beginning of the note a link leads to, or of the place in it. Nothing for a picture or a note that is not there. */
+  peek(target: string, sub: string, source: string): { path: string; text: string } | null {
+    const path = this.vault.index.resolve(target, source);
+    const n = path && isNote(path) ? this.vault.index.notes.get(path) : undefined;
+    if (!n) return null;
+    const lines = n.content.split('\n');
+    const at = resolveSubpath(n.meta, sub);
+    let part: string[];
+    if (at?.type === 'heading') {
+      const end = n.meta.headings.find((h) => h.line > at.heading.line && h.level <= at.heading.level)?.line;
+      part = lines.slice(at.heading.line, end);
+    } else if (at) part = [lines[at.line] ?? ''];
+    else part = lines.slice(bareLines(n.content).findIndex((l) => l !== ''));
+    return { path: n.path, text: part.join('\n').slice(0, PEEK) };
+  }
+
+  around(path: string): Around {
+    return { to: this.vault.index.outgoing(path), ...this.vault.index.mentions(path, this.looks) };
+  }
+
+  /** Makes a link of a name that stands in `path`. */
+  async linkName(path: string, m: Mention, to: string): Promise<void> {
+    const n = await this.vault.read(path);
+    const next = linkMention(n.text, m, this.vault.index.linkText(to, n.path));
+    if (next === null) throw new HomeError('conflict', 'An dieser Stelle hat sich die Notiz gerade geändert. Bitte noch einmal.');
+    await this.vault.write(n.path, next, n.hash, true);
+  }
+
+  /** Files that only this note uses. When a note cannot be read, nobody knows what it uses: then none is named. */
+  onlyIn(path: string): string[] {
+    return this.vault.unreadable.size > 0 ? [] : this.vault.index.onlyIn(path);
+  }
+
+  graph(): { nodes: string[]; edges: [number, number][] } {
+    const g = this.vault.index.graph();
+    if (!this.entry()?.ignored?.length) return g;
+    const at = new Map<number, number>();
+    const nodes = g.nodes.filter((p, i) => this.looks(p) && (at.set(i, at.size), true));
+    return { nodes, edges: g.edges.flatMap(([a, b]): [number, number][] => { const [x, y] = [at.get(a), at.get(b)]; return x === undefined || y === undefined ? [] : [[x, y]]; }) };
+  }
+
+  async near(q: string): Promise<MeaningHit[]> {
+    return (await this.meaning.search(q, this.entry()?.ignored?.length ? 40 : 8)).filter((h) => this.looks(h.path)).slice(0, 8);
   }
 
   async binList(): Promise<BinEntry[]> {
@@ -924,12 +1037,13 @@ export class Home extends EventEmitter<Events> {
   keywords(text = ''): { word: string; count: number }[] {
     const away = new Set(this.entry()?.hidden);
     const w = text.trim().toLowerCase();
-    const all = this.vault.index.words().filter((k) => !away.has(k.word.toLowerCase()));
+    const known = this.entry()?.ignored?.length ? this.vault.index.words().map((k) => ({ word: k.word, places: k.places.filter((p) => this.looks(p.path)) })).filter((k) => k.places.length > 0) : this.vault.index.words();
+    const all = known.filter((k) => !away.has(k.word.toLowerCase()));
     const some = w === '' ? all : /\s/.test(w) || w.length < 2 ? [] : all.filter((k) => k.word.toLowerCase().startsWith(w) || (w.length > 2 && sameWord(k.word, w))).slice(0, 8);
     return some.map((k) => ({ word: k.word, count: k.places.length }));
   }
   keywordPlaces(word: string): Keyword['places'] {
-    return this.vault.index.words().find((k) => k.word === word)?.places.slice(0, 200) ?? [];
+    return this.vault.index.words().find((k) => k.word === word)?.places.filter((p) => this.looks(p.path)).slice(0, 200) ?? [];
   }
   async hideKeyword(word: string, on: boolean): Promise<void> {
     const v = this.entry();
@@ -1055,7 +1169,7 @@ export class Home extends EventEmitter<Events> {
   }
 
   search(text: string, sort: SortOrder, limit: number): { texts: (TextHit & { note: string | null })[]; hits: { path: string; snippets: { line: number; text: string; ranges: [number, number][] }[]; matches: number }[]; total: number; names: string[] } {
-    const r = text.trim() ? this.vault.index.search(text, { sort, limit }) : { hits: [], total: 0 };
+    const r = text.trim() ? this.vault.index.search(text, { sort, limit, among: this.looks }) : { hits: [], total: 0 };
     // The file of a board is no text to read: found is what stands on its cards, and it is shown without the rest.
     const words = wordsOf(text);
     const says = (path: string): boolean => {
@@ -1066,8 +1180,8 @@ export class Home extends EventEmitter<Events> {
     const hits = r.hits.flatMap(({ path, snippets, matches }) => (isJsonCanvasPath(path) ? (says(path) ? [{ path, snippets: [], matches: 1 }] : []) : [{ path, snippets, matches }]));
     // „Tomaten“ also finds „Tomate“: what stands there in another form comes after the exact words.
     const seen = new Set(hits.map((h) => h.path));
-    for (const f of this.vault.index.forms(text, limit)) if (hits.length < limit && !seen.has(f.path)) hits.push({ path: f.path, snippets: [{ line: f.line, text: f.text, ranges: [] }], matches: 1 });
-    return { hits, total: Math.max(r.total - (r.hits.length - hits.length), hits.length), names: this.vault.index.byName(text, 8), texts: this.texts.search(text, 30).map((t) => ({ ...t, note: this.vault.index.backlinks(t.path)[0]?.path ?? null })) };
+    for (const f of this.vault.index.forms(text, limit)) if (this.looks(f.path) && hits.length < limit && !seen.has(f.path)) hits.push({ path: f.path, snippets: [{ line: f.line, text: f.text, ranges: [] }], matches: 1 });
+    return { hits, total: Math.max(r.total - (r.hits.length - hits.length), hits.length), names: this.vault.index.byName(text, 40).filter(this.looks).slice(0, 8), texts: this.texts.search(text, 30).filter((t) => this.looks(t.path)).map((t) => ({ ...t, note: this.vault.index.backlinks(t.path)[0]?.path ?? null })) };
   }
 
   async import(source: string): Promise<ImportReport> {

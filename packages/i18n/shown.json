@@ -114,5 +114,16 @@
  ],
  "service/mail/service": [
   "{0} (Teil {1} von {2})"
+ ],
+ "ui/editor": [
+  "bis",
+  "ausklappen"
+ ],
+ "ui/slash": [
+  "zitieren",
+  "muster"
+ ],
+ "ui/store": [
+  " und {0} weitere"
  ]
 }

@@ -1,5 +1,5 @@
 import { parseFrontMatter, type PropertyValue } from '../frontmatter.js';
-import { splitLink } from '../meta.js';
+import { footnoteSpans, splitLink } from '../meta.js';
 
 /**
  * A small block model of a note (6.8 exports): what DOCX, plain text and Evernote's ENML are written from. Own parser
@@ -20,6 +20,8 @@ export type Inline =
   | { t: 'embed'; target: string; subpath: string; display: string | null }
   /** A Markdown picture `![alt](src)` (also `bsa:HASH`). */
   | { t: 'image'; src: string; alt: string }
+  /** A mark that leads to a footnote, `[^id]`. */
+  | { t: 'foot'; id: string }
   | { t: 'br' };
 
 export interface ListItem {
@@ -42,6 +44,8 @@ export type Block =
 export interface ParsedNote {
   properties: Record<string, PropertyValue>;
   blocks: Block[];
+  /** The explanations of its footnotes, when they were asked for apart from the text. */
+  notes: { id: string; blocks: Block[] }[];
 }
 
 const MAX_BLOCK_DEPTH = 16;
@@ -431,6 +435,15 @@ export function parseInline(src: string, depth: number): Inline[] {
         continue;
       }
     }
+    if (ch === '[' && src[i + 1] === '^') {
+      const end = find(']', i + 2);
+      if (end > i + 2 && end - i < 200 && !/\s/.test(src.slice(i + 2, end))) {
+        flush();
+        out.push({ t: 'foot', id: src.slice(i + 2, end) });
+        i = end + 1;
+        continue;
+      }
+    }
     if (ch === '[' || (ch === '!' && src[i + 1] === '[')) {
       const img = ch === '!';
       const open = i + (img ? 2 : 1);
@@ -516,10 +529,19 @@ export function parseInline(src: string, depth: number): Inline[] {
 }
 
 /** Parses a note: its properties (front matter) and its blocks. */
-export function parseNote(md: string): ParsedNote {
+export function parseNote(md: string, opts: { footnotes?: boolean } = {}): ParsedNote {
   const fm = parseFrontMatter(md);
   const body = md.slice(fm.present ? fm.bodyStart : 0).replace(/\r\n?/g, '\n');
-  return { properties: fm.ok ? fm.properties : {}, blocks: parseBlocks(stripComments(body.split('\n')), 0) };
+  const lines = stripComments(body.split('\n'));
+  const spans = opts.footnotes ? footnoteSpans(lines) : [];
+  const notes = spans.map((s) => {
+    const own = lines.slice(s.from, s.to);
+    const deep = Math.min(4, ...own.slice(1).filter((l) => l.trim() !== '').map(indentOf));
+    return { id: s.id, blocks: parseBlocks([(own[0] ?? '').replace(/^ {0,3}\[\^[^\]\s]+\]:[ \t]*/, ''), ...own.slice(1).map((l) => dedent(l, deep))], 1) };
+  });
+  // What stood around an explanation does not become one paragraph without it.
+  for (const s of spans) for (let i = s.from; i < s.to; i++) lines[i] = '';
+  return { properties: fm.ok ? fm.properties : {}, blocks: parseBlocks(lines, 0), notes };
 }
 
 /** The text a wiki link shows (as the reading view does: the display text, else target and headings). */
@@ -544,6 +566,8 @@ export function inlineText(c: Inline[]): string {
         return wikiLabel(x);
       case 'image':
         return x.alt;
+      case 'foot':
+        return `[^${x.id}]`;
       default:
         return inlineText(x.c);
     }

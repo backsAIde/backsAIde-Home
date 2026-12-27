@@ -95,6 +95,8 @@ class Writer {
           return this.inline(x.c, { ...f, mark: true }, depth, after);
         case 'wiki':
           return this.run(wikiLabel(x), f);
+        case 'foot':
+          return this.run(`[^${x.id}]`, f);
         case 'link': {
           const inner = this.inline(x.c, f, depth, after);
           if (!SAFE_URL.test(x.href)) return inner;

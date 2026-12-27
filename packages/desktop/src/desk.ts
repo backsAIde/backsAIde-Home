@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { app, clipboard, dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron';
-import { askDrives, atHome, fitPlaces, networkPath, sameDevice, systemDrive, type BackupPlace, type Drives, HomeError, keysOk, markForeign, MAX_ATTACHMENT_BYTES, TRASH, type Home, type OutFile } from '@backsaide/service';
+import { askDrives, atHome, fitPlaces, networkPath, sameDevice, systemDrive, type BackupPlace, type Drives, HomeError, keysOk, markForeign, MAX_ATTACHMENT_BYTES, TRASH, RELEASES, type Home, type OutFile, type Updates } from '@backsaide/service';
 import type { Login } from './login.js';
 import type { Quick } from './quick.js';
 import type { Desk, DeskName } from './shared.js';
@@ -29,7 +29,7 @@ async function writeForeign(file: string, data: Uint8Array): Promise<void> {
 }
 
 /** Paths of the computer are chosen here, in the system's own dialogs; the page only learns the result. */
-export function makeDesk(home: Home, win: BrowserWindow, onMenu: (id: number, own: { id: string; name: string }[]) => void, onClosed: () => void, onStay: () => void, quick: Quick, login: Login, again: () => void): (name: unknown, args: unknown) => Promise<unknown> {
+export function makeDesk(home: Home, win: BrowserWindow, onMenu: (id: number, own: { id: string; name: string }[]) => void, onClosed: () => void, onStay: () => void, quick: Quick, login: Login, again: () => void, updates: Updates, install: (file: string) => void): (name: unknown, args: unknown) => Promise<unknown> {
   let place: string | null = null;
   const choose = async (o: OpenDialogOptions): Promise<string[] | null> => {
     const r = await dialog.showOpenDialog(win, o);
@@ -253,6 +253,30 @@ export function makeDesk(home: Home, win: BrowserWindow, onMenu: (id: number, ow
     },
     copy: async (text) => {
       await clipboard.writeText(str(text, 2_000_000));
+      return true;
+    },
+    updateState: async () => updates.state(),
+    updateLook: async () => {
+      await updates.look();
+      const s = updates.state();
+      if (!s.problem) await home.setUpdates({ last: s.last });
+      return s;
+    },
+    // Not waited for: it takes minutes, and the news of it come as events.
+    updateLoad: async () => {
+      void updates.load().catch((e: unknown) => console.error(e));
+      return true;
+    },
+    updateStop: async () => {
+      updates.stop();
+      return true;
+    },
+    updateInstall: async () => {
+      install(await updates.package());
+      return true;
+    },
+    updatePage: async () => {
+      await shell.openExternal(RELEASES);
       return true;
     },
     frame: async (back, symbols) => {

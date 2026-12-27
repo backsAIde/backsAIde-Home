@@ -13,7 +13,7 @@ const { version, license, author, description } = JSON.parse(readFileSync(join(r
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'ui'), { recursive: true });
 
-const common = { bundle: true, minify: !dev, sourcemap: dev, legalComments: 'none', logLevel: 'warning', metafile: true, define: { 'process.env.NODE_ENV': '"production"' } };
+const common = { bundle: true, minify: !dev, sourcemap: dev, legalComments: 'none', logLevel: 'warning', metafile: true, define: { 'process.env.NODE_ENV': '"production"', 'process.env.HOME_FEED': JSON.stringify(process.env.HOME_FEED ?? '') } };
 const node = { ...common, platform: 'node', target: 'node24', external: ['electron'] };
 // Other systems can be named for a look at their texts; the native parts are always those of this one.
 const system = process.env.HOME_SYSTEM ?? process.platform;

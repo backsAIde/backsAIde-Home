@@ -10,7 +10,8 @@ Notes on your own computer: plain Markdown files in a folder you choose, without
 
 ## What it does
 
-- **Write and find notes:** Markdown with a live preview, `[[links]]`, tags, templates, daily notes, outline and graph. Pictures, sound, film and PDF appear right in the note. Ctrl K searches all notes and finds every function.
+- **Write and find notes:** Markdown with a live preview, `[[links]]`, tags, templates, daily notes, footnotes, outline and graph. “/” opens a menu for inserting while you write. Pictures, sound, film and PDF appear right in the note. Ctrl K searches all notes and finds every function.
+- **See how things connect:** A folder tree you show and hide beside the note. A preview when the mouse rests on a link. Below each note you see where it leads, what links to it and where its name stands without a link. Extract a section as a note of its own, or merge two notes. New functions have a switch of their own under Settings, Modules.
 - **Keep order:** several spaces such as “Private” or “Recipes”, each with its own name, colour and folder. Keywords appear by themselves, without changing your notes.
 - **Plan:** tasks with dates and reminders, a calendar, boards with cards, quick notes from any program.
 - **Find text in pictures and PDFs**, on your own computer.
@@ -56,7 +57,7 @@ Not tested yet: pen and touch, many kinds of NAS, screen readers, very old compu
 
 ## Privacy and security
 
-No account, no telemetry, no search for updates. Connections are only made for what you switch on; [PRIVACY.md](PRIVACY.md) and the [page](https://backsaide.github.io/backsAIde-Home/en/#privacy) list each one. What an AI agent reads goes to its provider. Report weaknesses privately, see [SECURITY.md](SECURITY.md).
+**As delivered, backsAIde Home does not access the internet, only when you ask for it.** No account, no telemetry. It looks for a new version only when you click, or once a day if you switch that on. Connections are only made for what you switch on or click; [PRIVACY.md](PRIVACY.md) and the [page](https://backsaide.github.io/backsAIde-Home/en/#privacy) list each one. What an AI agent reads goes to its provider. Report weaknesses privately, see [SECURITY.md](SECURITY.md).
 
 ## Code signing policy
 

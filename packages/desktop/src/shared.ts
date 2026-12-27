@@ -1,4 +1,4 @@
-import type { BackupPlace, Api, ApiName, ImportReport, OutFile, VaultChange } from '@backsaide/service';
+import type { BackupPlace, Api, ApiName, ImportReport, OutFile, UpdateState, VaultChange } from '@backsaide/service';
 
 /** Origin of the window's own pages and of the files shown inside notes. */
 export const APP_ORIGIN = 'home://app';
@@ -57,6 +57,15 @@ export interface Desk {
   atLogin: (on: boolean | null) => Promise<boolean>;
   /** Shows the folder of the extension, to be loaded into the browser. */
   clipFolder: () => Promise<true>;
+  /** What is known of a new version. Only `updateLook` asks GitHub. */
+  updateState: () => Promise<UpdateState>;
+  updateLook: () => Promise<UpdateState>;
+  updateLoad: () => Promise<true>;
+  updateStop: () => Promise<true>;
+  /** Ends the program, installs what was loaded and starts again. */
+  updateInstall: () => Promise<true>;
+  /** Opens the page with the packages in the browser. */
+  updatePage: () => Promise<true>;
   frame: (back: string, symbols: string) => Promise<true>;
   /** Everything is saved: the window may go. */
   closed: () => Promise<true>;
@@ -98,6 +107,8 @@ export interface HomeEvents {
   open: string;
   /** Something around the agents changed: ask again. */
   agents: null;
+  /** Something is known about a new version. */
+  update: UpdateState;
   /** A module was fetched, removed, or more of it has arrived. */
   modules: null;
   /** Output of a terminal. */

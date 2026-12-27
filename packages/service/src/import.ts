@@ -5,7 +5,7 @@ import { cleanPath, convertExport, detectFormat, readZipAsync, DEFAULT_ZIP_LIMIT
 import { HomeError } from './errors.js';
 import { checkPath, exists, isInside, realTarget, writeAtomic } from './fsutil.js';
 import { relativePath } from './relink.js';
-import { dirOf } from '@backsaide/core';
+import { baseOf, dirOf, exportJsonCanvas, importJsonCanvas, parsePinnwand } from '@backsaide/core';
 
 export interface ImportReport {
   folder: string;
@@ -37,6 +37,33 @@ const isPlain = (paths: string[]): boolean => {
   const f = detectFormat(paths.map((path) => ({ path, data: new Uint8Array() })));
   return f === 'obsidian' || (f === 'markdown' && !paths.some((p) => NEEDS_CONVERTING.test(p)));
 };
+
+const README = 'LIES-MICH.txt';
+/**
+ * An export of the backsAIde server names itself in its first line. Its notes are Markdown as they are, whatever kinds of
+ * files are attached to them: nothing is converted but the boards, which this program keeps as `.canvas`. Their cards
+ * name files from the top of the vault, so they get the folder in front that everything is put into.
+ */
+const isOwn = (readme: Uint8Array | null): boolean => readme !== null && Buffer.from(readme).toString('utf8', 0, 40).startsWith('backsAIde: ');
+const OWN_KINDS = /\.(?:canvas|(?:pinnwand|ansicht)(?:\.md)?)$/i;
+function ownFile(path: string, data: Uint8Array, folder: string, all: ReadonlySet<string>): { path: string; data: Uint8Array } | null {
+  const board = /^(.+)\.(?:canvas|pinnwand(?:\.md)?)$/i.exec(path);
+  if (board)
+    try {
+      const text = Buffer.from(data).toString('utf8');
+      const doc = JSON.parse(/\.canvas$/i.test(path) ? text : exportJsonCanvas(parsePinnwand(text))) as { nodes?: { file?: unknown }[] };
+      for (const n of doc.nodes ?? []) {
+        if (typeof n.file !== 'string') continue;
+        const there = [n.file, `Anhänge/${baseOf(n.file)}`].find((f) => all.has(f));
+        if (there) n.file = `${folder}/${there}`;
+      }
+      return { path: `${board[1]}.canvas`, data: Buffer.from(exportJsonCanvas(importJsonCanvas(JSON.stringify(doc)))) };
+    } catch {
+      return null; // unreadable: it comes along as it is
+    }
+  const view = /^(.+\.ansicht)\.md$/i.exec(path);
+  return view?.[1] ? { path: view[1], data } : null;
+}
 
 /** A new folder in the vault for this import; nothing that exists is ever touched. */
 async function newFolder(root: string, name: string): Promise<string> {
@@ -90,15 +117,20 @@ export async function importInto(root: string, source: string): Promise<ImportRe
 
   if (s.isDirectory()) {
     const paths = await listAll(source);
-    if (isPlain(paths)) {
+    const own = isOwn(paths.includes(README) ? await readFile(join(source, README)) : null);
+    if (own || isPlain(paths)) {
       const folder = await newFolder(root, name);
-      for (const p of paths.filter((x) => !LEAVE_OUT.test(x)))
-        await place(folder, p, async (file) => {
-          const from = join(source, ...p.split('/'));
-          await copyFile(from, file, constants.COPYFILE_EXCL);
+      const all = new Set(paths);
+      for (const p of paths.filter((x) => !LEAVE_OUT.test(x) && !(own && x === README))) {
+        const from = join(source, ...p.split('/'));
+        const other = own && OWN_KINDS.test(p) ? ownFile(p, await readFile(from), folder, all) : null;
+        await place(folder, other?.path ?? p, async (file) => {
+          if (other) await writeAtomic(file, other.data);
+          else await copyFile(from, file, constants.COPYFILE_EXCL);
           const t = await stat(from);
           await utimes(file, t.atime, t.mtime);
         });
+      }
       return { folder, ...count, skipped };
     }
     let total = 0;
@@ -114,13 +146,17 @@ export async function importInto(root: string, source: string): Promise<ImportRe
   if (s.size > MAX_MEMORY) throw new HomeError('too_large', 'Diese Datei ist größer als 1 GB. Bitte entpacken und den Ordner wählen.');
   const data = await readFile(source);
   const files = isZip ? await readZipAsync(data, DEFAULT_ZIP_LIMITS) : [{ path: basename(source), data, mtime: s.mtimeMs }];
-  if (isPlain(files.map((f) => f.path))) {
+  const own = isOwn(files.find((f) => f.path === README)?.data ?? null);
+  if (own || isPlain(files.map((f) => f.path))) {
     const folder = await newFolder(root, name);
-    for (const f of files.filter((x) => !LEAVE_OUT.test(x.path) && x.path !== 'LIES-MICH.txt'))
-      await place(folder, f.path, async (file) => {
-        await writeAtomic(file, f.data);
+    const all = new Set(files.map((f) => f.path));
+    for (const f of files.filter((x) => !LEAVE_OUT.test(x.path) && x.path !== README)) {
+      const other = own ? ownFile(f.path, f.data, folder, all) : null;
+      await place(folder, other?.path ?? f.path, async (file) => {
+        await writeAtomic(file, other?.data ?? f.data);
         if (f.mtime) await utimes(file, new Date(f.mtime), new Date(f.mtime));
       });
+    }
     return { folder, ...count, skipped };
   }
   return convert(files);

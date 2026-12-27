@@ -62,60 +62,77 @@ export interface Item {
   run: () => void;
 }
 
-/** A button that opens a short menu. */
-export function Menu({ items, cls = 'btn', label, title, right, children }: { items: (Item | null)[]; cls?: string; label?: string; title?: string; right?: boolean; children: ComponentChildren }) {
-  const [open, set] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
+interface ListProps {
+  items: (Item | null)[];
+  right?: boolean;
+  /** Where on the screen it opens, when it does not hang at a button. */
+  at?: { x: number; y: number };
+  /** A click in here does not count as one beside the menu. */
+  within?: { current: HTMLElement | null };
+  /** `back`: the keyboard returns to where it was. */
+  close: (back: boolean) => void;
+}
+
+/** The entries of a menu, with the keyboard inside. */
+export function MenuList({ items, right, at, within, close }: ListProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !at) return;
+    el.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.max(46, Math.min(at.y, window.innerHeight - el.offsetHeight - 8))}px`;
+  }, [at?.x, at?.y]);
   useEffect(() => {
-    if (!open) return;
-    const menu = box.current?.querySelector<HTMLElement>('.menu');
-    menu?.querySelector<HTMLElement>('button')?.focus();
+    box.current?.querySelector<HTMLElement>('button')?.focus();
     const away = (e: Event): void => {
-      if (e.target instanceof Node && !box.current?.contains(e.target)) set(false);
+      if (e.target instanceof Node && !(within ?? box).current?.contains(e.target)) close(false);
     };
     window.addEventListener('mousedown', away, true);
     return () => window.removeEventListener('mousedown', away, true);
-  }, [open]);
+  }, []);
   const key = (e: KeyboardEvent): void => {
-    if (!open) return;
-    const all = [...(box.current?.querySelectorAll<HTMLElement>('.menu button') ?? [])];
-    const at = all.findIndex((x) => x === document.activeElement);
-    const step = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    const all = [...(box.current?.querySelectorAll<HTMLElement>('button') ?? [])];
+    const now = all.findIndex((x) => x === document.activeElement);
+    const step = { ArrowDown: now + 1, ArrowUp: now - 1, Home: 0, End: all.length - 1 }[e.key];
     if (step !== undefined) all[(step + all.length) % all.length]?.focus();
-    else if (e.key === 'Escape' || e.key === 'Tab') {
-      set(false);
-      box.current?.querySelector('button')?.focus();
-    } else return;
+    else if (e.key === 'Escape' || e.key === 'Tab') close(true);
+    else return;
     e.preventDefault();
     e.stopPropagation();
   };
   return (
-    <span ref={box} class="mb" onKeyDown={key}>
+    <div ref={box} class={`pop menu${right ? ' re' : ''}${at ? ' free' : ''}`} role="menu" onKeyDown={key}>
+      {items.map((i) =>
+        i ? (
+          <button type="button" role={i.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={i.on} onClick={(e) => {
+            e.stopPropagation();
+            // Or the keys would go nowhere once the menu is gone.
+            close(true);
+            i.run();
+          }}>
+            {i.icon && <Icon n={i.icon} small />}
+            <span>{i.name}</span>
+            {i.keys && <kbd>{i.keys}</kbd>}
+            {i.on && <Icon n="check" small />}
+          </button>
+        ) : (
+          <hr />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** A button that opens a short menu. */
+export function Menu({ items, cls = 'btn', label, title, right, children }: { items: (Item | null)[]; cls?: string; label?: string; title?: string; right?: boolean; children: ComponentChildren }) {
+  const [open, set] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  return (
+    <span ref={box} class="mb">
       <button type="button" class={open ? `${cls} on` : cls} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={title ?? label} onClick={(e) => (e.stopPropagation(), set(!open))}>
         {children}
       </button>
-      {open && (
-        <div class={right ? 'pop menu re' : 'pop menu'} role="menu">
-          {items.map((i) =>
-            i ? (
-              <button type="button" role={i.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={i.on} onClick={(e) => {
-                e.stopPropagation();
-                // Or the keys would go nowhere once the menu is gone.
-                box.current?.querySelector('button')?.focus();
-                set(false);
-                i.run();
-              }}>
-                {i.icon && <Icon n={i.icon} small />}
-                <span>{i.name}</span>
-                {i.keys && <kbd>{i.keys}</kbd>}
-                {i.on && <Icon n="check" small />}
-              </button>
-            ) : (
-              <hr />
-            ),
-          )}
-        </div>
-      )}
+      {open && <MenuList items={items} within={box} close={(back) => (back && box.current?.querySelector('button')?.focus(), set(false))} {...(right ? { right } : {})} />}
     </span>
   );
 }

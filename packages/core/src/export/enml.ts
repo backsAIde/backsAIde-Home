@@ -39,6 +39,8 @@ function inline(c: Inline[], ctx: EnmlContext): string {
         return SAFE_URL.test(x.href) ? `<a href="${xmlAttr(x.href)}">${inline(x.c, ctx)}</a>` : inline(x.c, ctx);
       case 'wiki':
         return xmlText(wikiLabel(x));
+      case 'foot':
+        return xmlText(`[^${x.id}]`);
       case 'image':
       case 'embed': {
         const src = x.t === 'image' ? x.src : x.target;

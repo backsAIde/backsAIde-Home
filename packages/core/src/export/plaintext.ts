@@ -49,6 +49,8 @@ function inline(c: Inline[], ctx: ExportContext, depth: number, out: string[]): 
         return '\n';
       case 'wiki':
         return wikiLabel(x);
+      case 'foot':
+        return `[^${x.id}]`;
       case 'embed': {
         if (embedKindOf(x.target) === 'note' && depth < MAX_EMBED_DEPTH) {
           const n = ctx.noteText?.(x.target) ?? null;

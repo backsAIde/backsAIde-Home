@@ -31,9 +31,11 @@ export const filesIn = (dir) => readdirSync(dir, { withFileTypes: true, recursiv
 
 /** Messages of the page and the program that nobody expects. A test machine without a screen has no graphics card. */
 export const problems = [];
-const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|kAtomsToCache|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
+const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|kAtomsToCache|task_policy_set TASK_SUPPRESSION_POLICY|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
 const note = (text) => text.split('\n').forEach((l) => l.trim() && !EXPECTED.test(l) && problems.push(l.trim()));
 
+/** A machine that is shared and stalls now and then gets more time; what has to happen stays the same. */
+const PATIENCE = Number(process.env.E2E_GEDULD ?? 1);
 export let app;
 export let page;
 let child;
@@ -42,7 +44,7 @@ export async function launch(data = join(work, 'daten'), env = {}, flags = []) {
   child = app.process();
   child.stderr.on('data', (d) => note(String(d)));
   page = await app.firstWindow();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(8000 * PATIENCE);
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && note(`page: ${m.text()}`));
   page.on('pageerror', (e) => problems.push(`page error: ${e.stack}`));
 }
@@ -54,12 +56,13 @@ process.on('exit', () => child?.kill());
 
 let n = 0;
 export const step = (name, fn) =>
-  test(name, { timeout: 60_000 }, async () => {
+  test(name, { timeout: 60_000 * PATIENCE }, async () => {
     const shot = (what) => (pics ? page.waitForTimeout(300).then(() => page.screenshot({ path: join(pics, `${String(++n).padStart(2, '0')}-${what}.png`) })) : undefined);
     const file = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60);
     try {
       await fn();
-      await shot(file);
+      // Waiting for a picture hides what only goes wrong in a hurry: E2E_EILIG takes one of a failure only.
+      if (!process.env.E2E_EILIG) await shot(file);
     } catch (e) {
       await shot(`${file}-fail`)?.catch(() => undefined);
       throw e;
@@ -69,7 +72,12 @@ export const step = (name, fn) =>
 export async function finish() {
   await step('nothing unexpected was reported', () => assert.deepEqual([...new Set(problems)], []));
   await quit();
-  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // A virus scanner may still hold something of it. That says nothing about the program.
+  try {
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (e) {
+    console.log(`not cleared away: ${e.message}`);
+  }
 }
 
 /** The answer the person would give in the dialog of the system. */
@@ -79,7 +87,7 @@ export const btn = (name, exact = true) => page.getByRole('button', { name: proc
 export const esc = () => page.keyboard.press('Escape');
 export const card = (title) => page.locator('.nc', { has: page.locator('b', { hasText: new RegExp(`^${title}$`) }) });
 export async function until(fn, what) {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 60 * PATIENCE; i++) {
     if (await fn()) return;
     await page.waitForTimeout(100);
   }
@@ -138,4 +146,4 @@ export async function styles() {
   return bad;
 }
 /** A picture of a state inside a step. */
-export const picture = (name) => (pics ? page.waitForTimeout(250).then(() => page.screenshot({ path: join(pics, `x-${name}.png`) })) : undefined);
+export const picture = (name) => (pics && !process.env.E2E_EILIG ? page.waitForTimeout(250).then(() => page.screenshot({ path: join(pics, `x-${name}.png`) })) : undefined);

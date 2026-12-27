@@ -6,6 +6,8 @@ Beta · Windows, Linux und Mac
 
 backsAIde Home hält deine Notizen auf deinem eigenen Rechner fest. Jede Notiz ist eine normale Textdatei in einem Ordner, den du auswählst. Es gibt kein Konto und keinen Server.
 
+**In der Auslieferung greift backsAIde Home nicht auf das Internet zu, nur auf deinen Wunsch.** Wo etwas eine Verbindung braucht, steht es dabei.
+
 **Das ist eine Beta.** Vieles ist geprüft, aber nicht alles auf jedem Rechner. Richte deshalb gleich zu Beginn eine Sicherung ein (Kapitel „Sichern und zurückholen“). Fehler meldest du unter github.com/backsAIde/backsAIde-Home/issues. Schreib dort keine privaten Notizen hinein.
 
 Noch nicht geprüft sind Stift und Finger, viele NAS-Geräte, Vorleseprogramme, sehr alte Rechner und die Anmeldung bei jedem KI-Anbieter. Auf einem Mac hat bisher nur ein Testrechner das Programm gestartet.
@@ -45,7 +47,12 @@ Passwörter von Postfächern merkt sich Home unter Linux nur, wenn ein Schlüsse
 
 ### Neue Versionen und Entfernen
 
-Neue Versionen installierst du einfach darüber. Notizen und Einstellungen bleiben. Home sucht nicht von selbst nach neuen Versionen. Beim Deinstallieren bleiben deine Notizen liegen.
+Unter Einstellungen, Über fragt „Nach neuer Version suchen“ einmal bei GitHub nach. „Einmal am Tag nachsehen“ ist ab Werk aus. GitHub erfährt dabei deine IP-Adresse, aber nichts aus deinen Notizen.
+
+- **Windows:** „Laden“ holt das Paket und prüft, ob der Hersteller es signiert hat. „Installieren“ speichert alles, installiert und startet Home neu. Von selbst geschieht beides nie.
+- **Linux und Mac:** „Zur Downloadseite“ öffnet die Seite im Browser. Installiere die neue Version über die alte.
+
+Notizen und Einstellungen bleiben. Beim Deinstallieren bleiben deine Notizen liegen.
 
 ## Der erste Start
 
@@ -58,6 +65,17 @@ Die Sprache des Programms stellst du unter Einstellungen, Aussehen um: Deutsch, 
 
 Oben im Fenster stehen alle Funktionen als Symbole. **Strg K** öffnet die Suche. Dort findest du Notizen und jede Funktion, wenn du ihren Namen eintippst. Auf dem Mac nimmst du überall die Befehlstaste ⌘ statt Strg.
 
+### Notizen aus backsAIde übernehmen
+
+Du hast einen backsAIde-Server und möchtest seine Notizen in Home haben? Das geht in zwei Schritten:
+
+1. Öffne backsAIde im Browser. Klicke im Menü auf **Über backsAIde und Export** und dort auf **Export herunterladen**. Du bekommst eine ZIP-Datei.
+2. Öffne in Home die Einstellungen, **Notizordner**, und wähle bei **Notizen übernehmen** den Knopf **Datei**. Wähle die ZIP-Datei aus.
+
+Die Notizen liegen danach mit Ordnern, Anhängen und Pinnwänden in einem neuen Ordner. Dein Server und deine vorhandenen Notizen bleiben unverändert. Ansichten aus backsAIde kommen als Datei mit, Home zeigt sie aber nicht an. Als Änderungsdatum gilt der Tag des Exports.
+
+Es ist eine einmalige Kopie: Home und der Server gleichen sich danach nicht ab. Die ZIP-Datei ist nicht verschlüsselt. Lösche sie, wenn du sie nicht mehr brauchst.
+
 ## Notizen schreiben
 
 - **Strg N** legt eine neue Notiz an. Gespeichert wird von selbst.
@@ -65,9 +83,33 @@ Oben im Fenster stehen alle Funktionen als Symbole. **Strg K** öffnet die Suche
 - **Strg E** wechselt zwischen Schreiben und Lesen.
 - Bilder und Dateien ziehst du in die Notiz. Bilder, Ton, Film und PDF erscheinen direkt darin.
 - **Strg D** öffnet die Tagesnotiz von heute.
+- `/` öffnet beim Schreiben ein Menü: Überschrift, Tabelle, Datum, Vorlage und mehr. Esc lässt das Zeichen stehen.
+- Fußnoten schreibst du als `[^1]` und erklärst sie unten mit `[^1]: Text`. „Fußnote einfügen“ macht beides.
 - Der Verlauf zeigt frühere Fassungen jeder Notiz und holt sie zurück.
 
 Ändert ein anderes Programm dieselbe Notiz, gehen beide Fassungen nicht verloren. Home fragt dich, welche gelten soll.
+
+### Ordner neben der Notiz
+
+Der Knopf links oben oder **Strg Umschalt E** blendet den Ordnerbaum ein und aus. Ziehen verschiebt eine Notiz, ein Rechtsklick zeigt, was sonst noch geht. Den Rand des Baums ziehst du breiter oder schmaler.
+
+### Verweise und Erwähnungen
+
+- Ruht die Maus auf einem Link, erscheint der Anfang der Notiz. Beim Schreiben hältst du dazu Strg gedrückt.
+- Unter der Notiz steht, wohin sie führt, wer auf sie verweist und wo ihr Name ohne Link steht. „Verknüpfen“ macht daraus einen Link.
+
+### Auslagern und zusammenführen
+
+Beides steht unter „Weitere Funktionen“ (drei Punkte) und in der Suche.
+
+- **Als eigene Notiz auslagern:** Markiere den Text. Ohne Markierung nimmt Home den Abschnitt, in dem der Cursor steht. An der alten Stelle bleibt ein Link.
+- **Mit anderer Notiz zusammenführen:** Der Text kommt ans Ende der anderen Notiz, Verweise ziehen mit, die alte Notiz liegt danach im Papierkorb.
+
+Direkt danach nimmt „Rückgängig“ alles zurück. Später hilft der Verlauf.
+
+### Funktionen ein- und ausschalten
+
+Unter Einstellungen, Module hat jede dieser Funktionen einen Schalter. Dort schaltest du auch das Einklappen von Überschriften und Listen ein, das Ausrichten der Karten und die Frage nach Anhängen beim Löschen. Zeilennummern, Einrückungslinien und eine begrenzte Lesebreite stehen unter Aussehen. Kein Schalter ändert deine Notizen.
 
 ### Bereiche
 
@@ -146,7 +188,8 @@ Dieses Modul findet Notizen, die dasselbe mit anderen Worten sagen. Du lädst es
 ## Sicherheit und Datenschutz
 
 - Notizen liegen **unverschlüsselt** in deinem Ordner. Das Startpasswort sperrt nur das Programm. Zum Verschlüsseln der Platte nimm BitLocker (Windows), LUKS (Linux) oder FileVault (Mac).
-- Home sendet nichts von selbst. Verbindungen gibt es nur für das, was du einschaltest: Postfach, Agent, Modul, Webseite, Wörterbuch, Neues von GitHub.
+- **In der Auslieferung greift backsAIde Home nicht auf das Internet zu, nur auf deinen Wunsch.** Verbindungen gibt es nur für das, was du einschaltest oder anklickst: Postfach, Agent, Modul, Webseite, Wörterbuch, Neues von GitHub, neue Version.
+- Unter Einstellungen, Notizen nimmst du Ordner von Suche, Stichwörtern und Graph aus. Das ist kein Schutz: In der Übersicht bleiben sie sichtbar.
 - Alle Einzelheiten stehen in der Datei DATENSCHUTZ.md im Projekt.
 
 ## Wo was liegt
@@ -171,6 +214,8 @@ Dieses Modul findet Notizen, die dasselbe mit anderen Worten sagen. Du lädst es
 | Strg J | Agenten |
 | Strg M | E-Mails |
 | Strg E | Schreiben oder Lesen |
+| Strg Umschalt E | Ordnerbaum ein- oder ausblenden |
+| Strg Umschalt X | Abschnitt ein- oder ausklappen |
 | F8 | Mit der Stimme steuern |
 | F9 | Diktieren |
 | Strg Komma | Einstellungen |
