@@ -1,6 +1,6 @@
 # Privacy
 
-As of 27 December 2026, version 0.8.0 beta. The [German text](DATENSCHUTZ.md) is the complete one.
+As of 28 December 2026, version 0.8.1 beta. The [German text](DATENSCHUTZ.md) is the complete one.
 
 Responsible for this page and the program: Timo Kaepplinger, address in the [imprint](https://backsaide.de/en/imprint/), info@backsaide.de.
 

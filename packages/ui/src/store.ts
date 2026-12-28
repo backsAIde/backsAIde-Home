@@ -278,6 +278,7 @@ class Store {
     else if (this.note) this.reopen = this.note.path;
     this.note = null;
     this.listing = null;
+    const asked = this.listAsked;
     this.listAsked = false;
     this.overlay = null;
     // A message may name a note, and its offer belongs to the vault that was open.
@@ -292,6 +293,9 @@ class Store {
       for (const s of [...this.sessions.values()]) this.release(s);
     } else for (const [p, s] of this.sessions) if (s.state === 'saved') this.sessions.delete(p);
     this.rev++;
+    // Who shows the list asked for it once, when it appeared. While a folder opens the start page takes its place and it asks
+    // anew; a small folder is open before that, and then the list has to be fetched for it.
+    if (asked && !locked && !this.home?.opening) this.needList();
   }
 
   private release(s: Session): void {
@@ -309,10 +313,20 @@ class Store {
     this.bump();
   }
 
+  /** Shows a changed setting at once. When it is refused, the real ones come back. */
+  private async keep(save: () => Promise<unknown>): Promise<void> {
+    this.bump();
+    try {
+      await save();
+    } catch (e) {
+      await this.refresh().catch(() => undefined);
+      throw e;
+    }
+  }
+
   setAppearance(a: Partial<Appearance>): void {
     if (this.home) Object.assign(this.home.settings.appearance, a);
-    this.bump();
-    this.run(() => call('setAppearance', a));
+    this.run(() => this.keep(() => call('setAppearance', a)));
   }
 
   // ---- what can be switched on and off
@@ -322,8 +336,7 @@ class Store {
   }
   setFunctions(f: Partial<Functions>): void {
     if (this.home) Object.assign(this.home.settings.functions, f);
-    this.bump();
-    this.run(() => call('setFunctions', f));
+    this.run(() => this.keep(() => call('setFunctions', f)));
   }
 
   get tree(): TreeState {
@@ -334,8 +347,7 @@ class Store {
   }
   setTree(t: Partial<TreeState>): void {
     if (this.home?.vault) this.home.vault.tree = { ...this.tree, ...t };
-    this.bump();
-    this.run(() => call('setTree', t));
+    this.run(() => this.keep(() => call('setTree', t)));
   }
   toggleTree(): void {
     if (!narrow().matches) return this.setTree({ open: !this.tree.open });
@@ -353,7 +365,9 @@ class Store {
   }
 
   setNotes(n: Partial<NoteSettings>): Promise<void> {
-    return call('setNotes', n);
+    // Counts at once, like the other settings: the next note may be opened before the answer is there.
+    if (this.home) Object.assign(this.home.settings.notes, n);
+    return this.keep(() => call('setNotes', n));
   }
 
   // ---- saving
@@ -457,7 +471,12 @@ class Store {
 
   // ---- notes
 
+  /** Counts the notes that were asked for: of two on their way the later one stays. */
+  private asks = 0;
+
   async open(path: string, sub = '', step: 'new' | 'back' | 'forth' = 'new'): Promise<void> {
+    const ask = ++this.asks;
+    const lay = this.overlay;
     const same = this.note?.path === path;
     if (!same) {
       const before = this.note;
@@ -466,7 +485,7 @@ class Store {
       else {
         const era = this.era;
         const n = await call('read', path);
-        if (era !== this.era) return;
+        if (era !== this.era || ask !== this.asks) return;
         s = this.sessions.get(n.path) ?? new Session(n, this.vault, this.bump);
         this.sessions.set(n.path, s);
       }
@@ -487,7 +506,8 @@ class Store {
     // A note that is opened wants to be seen; the agents stay below it.
     this.agentFull = false;
     this.sub = sub;
-    this.overlay = null;
+    // What was opened while the note was on its way, like the window for speaking, stays.
+    if (this.overlay === lay) this.overlay = null;
     this.bump();
     if (same && sub) this.editor?.goto(sub);
   }
@@ -497,15 +517,22 @@ class Store {
   }
 
   async go(step: 'back' | 'forth'): Promise<void> {
-    const from = step === 'back' ? this.back : this.forth;
-    for (let p = from.pop(); p !== undefined; p = from.pop()) {
-      if (p === this.note?.path) continue;
-      try {
-        return await this.open(p, '', step);
-      } catch (e) {
-        // Deleted meanwhile: go on to the one before.
-        if (!(e instanceof CallError) || e.code !== 'not_found') throw e;
-      }
+    // Read anew each time: opening a note puts other lists in their place.
+    const way = (): string[] => (step === 'back' ? this.back : this.forth);
+    for (let p = way().at(-1); p !== undefined; p = way().at(-1)) {
+      if (p !== this.note?.path)
+        try {
+          await this.open(p, '', step);
+          // Overtaken by another note, it was not gone to: it stays on the way.
+          if (this.note?.path !== p) return;
+          const i = way().lastIndexOf(p);
+          if (i >= 0) way().splice(i, 1);
+          return this.bump();
+        } catch (e) {
+          // Deleted meanwhile: go on to the one before.
+          if (!(e instanceof CallError) || e.code !== 'not_found') throw e;
+        }
+      way().pop();
     }
     this.bump();
   }

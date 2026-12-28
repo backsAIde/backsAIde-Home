@@ -2,6 +2,14 @@
 
 0.7.0 ist die erste öffentliche Fassung. Interne Stände davor tragen ein „I“ hinter der Nummer.
 
+## 0.8.1 Beta (28.12.2026)
+
+- Behoben: Auch wenn die Maus schon länger auf einer Notiz ruht, rutscht die Übersicht nicht mehr weg, während ein Agent oder ein anderes Programm Notizen ändert
+- Behoben: Nach dem Wechsel in einen kleinen Bereich konnte „Notizen werden gelesen“ stehen bleiben
+- „Zum Lesen öffnen“ gilt sofort, auch wenn gleich danach eine Notiz geöffnet wird
+- Behoben: Eine Notiz, die lange lädt, schließt kein inzwischen geöffnetes Fenster mehr und schiebt sich nicht über eine später gewählte
+- Behoben: Auf langsamen Rechnern konnte eine Sitzung nach dem Zurückwechseln etwas oberhalb des Endes stehen bleiben
+
 ## 0.8.0 Beta (27.12.2026)
 
 Jede neue Funktion hat einen eigenen Schalter unter Einstellungen, Module oder Aussehen.

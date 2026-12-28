@@ -127,7 +127,7 @@ await step('the start password locks the program', async () => {
   assert.equal(await picture(2), false, 'a picture of the vault is still handed out');
   // The refusal shows up as exactly one message of the page.
   await until(() => problems.length > 0, 'the refusal is reported');
-  assert.match(problems.splice(0).join(), /^page: Failed to load resource: .*404 \(Not Found\)$/);
+  assert.match(problems.splice(0).join(), /^page: Failed to load resource: .*404 \(Not Found\) home-datei:\/\/tresor\//);
 });
 await quit();
 await launch();

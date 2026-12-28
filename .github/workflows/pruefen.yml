@@ -38,8 +38,8 @@ jobs:
         run: |
           npm run build
           # A program of a test folder may not use the sandbox of Chromium on this machine; the installed one does.
-          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo apt-get update -q; sudo apt-get install -y -q gnome-keyring dbus-x11; X="xvfb-run -a"; fi
-          $X node scripts/e2e.mjs --neben=2
+          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; sudo apt-get update -q; sudo apt-get install -y -q gnome-keyring dbus-x11; fi
+          node scripts/e2e.mjs --neben=2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

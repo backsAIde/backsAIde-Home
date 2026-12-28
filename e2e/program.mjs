@@ -31,7 +31,7 @@ export const filesIn = (dir) => readdirSync(dir, { withFileTypes: true, recursiv
 
 /** Messages of the page and the program that nobody expects. A test machine without a screen has no graphics card. */
 export const problems = [];
-const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|kAtomsToCache|task_policy_set TASK_SUPPRESSION_POLICY|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
+const EXPECTED = /gpu|system_bus_socket|org\.freedesktop\.(?:UPower|login1|DBus)|libva|failed to execvp:|^xdg-open$|com\.apple\.backupd|kAtomsToCache|task_policy_set TASK_\w+_POLICY|^gio: file:|safeStorage|Debugger (ending|listening|attached)|nodejs\.org\/learn|violates the following Content Security Policy directive: "img-src data:"/i;
 const note = (text) => text.split('\n').forEach((l) => l.trim() && !EXPECTED.test(l) && problems.push(l.trim()));
 
 /** A machine that is shared and stalls now and then gets more time; what has to happen stays the same. */
@@ -40,12 +40,12 @@ export let app;
 export let page;
 let child;
 export async function launch(data = join(work, 'daten'), env = {}, flags = []) {
-  app = await require('playwright-core')._electron.launch({ executablePath: require('electron'), args: [...flags, join(root, 'dist/app')], env: { ...process.env, BACKSAIDE_HOME_DATEN: data, BACKSAIDE_HOME_SPRACHE: process.env.E2E_SPRACHE ?? 'de', ...env } });
+  app = await require('playwright-core')._electron.launch({ timeout: 30_000 * PATIENCE, executablePath: require('electron'), args: [...flags, join(root, 'dist/app')], env: { ...process.env, BACKSAIDE_HOME_DATEN: data, BACKSAIDE_HOME_SPRACHE: process.env.E2E_SPRACHE ?? 'de', ...env } });
   child = app.process();
   child.stderr.on('data', (d) => note(String(d)));
-  page = await app.firstWindow();
+  page = await app.firstWindow({ timeout: 30_000 * PATIENCE });
   page.setDefaultTimeout(8000 * PATIENCE);
-  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && note(`page: ${m.text()}`));
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && note(`page: ${m.text()}${/Failed to load/.test(m.text()) ? ` ${m.location().url}` : ''}`));
   page.on('pageerror', (e) => problems.push(`page error: ${e.stack}`));
 }
 export async function quit() {

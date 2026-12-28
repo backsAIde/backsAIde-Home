@@ -178,7 +178,7 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
 
   const pinned = store.home?.vault?.pinned;
   const pins = useMemo(() => new Set(pinned), [pinned?.join('|')]);
-  const hits = useMemo((): Hit[] => {
+  const sorted = useMemo((): Hit[] => {
     if (!l) return [];
     let out: Hit[];
     if (text) {
@@ -202,6 +202,19 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
     }
     return out.filter((h) => inFolder(h.card.path, folder) && (kind !== 'tasks' || h.card.openTasks > 0));
   }, [l, found, text, by, folder, kind, pins]);
+  // While the mouse is over the cards each keeps its place, whatever changes meanwhile; what is new comes last.
+  // What the person does here, like pinning, shows at once.
+  const wanted = [text, found?.q, by, folder, kind, pinned?.join('|')].join('\n');
+  const held = useRef<{ wanted: string; paths: string[] } | null>(null);
+  const [over, setOver] = useState(false);
+  const hits = useMemo(() => {
+    const was = held.current?.wanted === wanted && over ? new Map(held.current.paths.map((p, i) => [p, i])) : null;
+    const place = (h: Hit): number => was?.get(h.card.path) ?? Number.MAX_SAFE_INTEGER;
+    const now = was ? [...sorted].sort((a, b) => place(a) - place(b)) : sorted;
+    // An answer that is still on its way says nothing about places.
+    if (l) held.current = { wanted, paths: now.map((h) => h.card.path) };
+    return now;
+  }, [sorted, wanted, over, l]);
 
   /** Pictures and PDFs in which the words stand. */
   const texts = useMemo(() => (text && found && kind !== 'tasks' ? found.texts.filter((t) => inFolder(t.path, folder)) : []), [found, text, folder, kind]);
@@ -399,6 +412,8 @@ export function Overview({ start, close }: { start: string; close: (() => void) 
       <div
         class="res"
         ref={grid}
+        onPointerEnter={() => setOver(true)}
+        onPointerLeave={() => setOver(false)}
         onScroll={(e) => {
           const el = e.currentTarget;
           if (el.scrollTop + el.clientHeight > el.scrollHeight - 600 && limit < total) setLimit(limit + STEP);

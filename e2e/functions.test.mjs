@@ -232,8 +232,8 @@ await step('headings and lists fold, writing and reading, and the text stays', a
   await until(async () => {
     three = await page.locator('.cm-gutterElement', { hasText: /^3$/ }).boundingBox();
     line = await page.locator('.cm-line', { hasText: 'text eins' }).boundingBox();
-    return three && line;
-  }, 'the lines are drawn');
+    return three && line && Math.abs(three.y - line.y) < 3;
+  }, 'the numbers stand beside their lines');
   assert.ok(three.x + three.width <= line.x + 1 && Math.abs(three.y - line.y) < 3, `beside its line: ${JSON.stringify([three, line])}`);
   await picture('falten');
   await page.locator('.ed').hover();
@@ -267,6 +267,12 @@ await step('the text can be kept narrow, and notes can open to be read', async (
   await set({ narrow: false });
   await settings('Notizen');
   await page.getByRole('radio', { name: 'Zum Lesen' }).click();
+  // At once, before the answer to the switch can be there.
+  await page.evaluate(() => {
+    const b = (text) => [...document.querySelectorAll('.pop [role=radio]')].find((x) => x.textContent.trim() === text).click();
+    b('Zum Schreiben');
+    b('Zum Lesen');
+  });
   await esc();
   await openNote('Garten');
   await page.locator('.read').waitFor();
@@ -274,6 +280,20 @@ await step('the text can be kept narrow, and notes can open to be read', async (
   await page.locator('.cm-content').waitFor();
   await esc();
   await page.evaluate(() => window.home.call('setNotes', { opens: 'zuletzt' }));
+});
+await step('a setting that is refused does not stay on the screen', async () => {
+  await settings('Notizen');
+  const field = page.getByLabel('Ordner für neue Notizen');
+  const was = await field.inputValue();
+  await field.fill('../weg');
+  await field.press('Enter');
+  await page.locator('.toast').waitFor();
+  await until(async () => (await field.inputValue()) === was, 'the real one is back');
+  // What the other parts of the window go by is the real one as well.
+  await esc();
+  await settings('Notizen');
+  assert.equal(await page.getByLabel('Ordner für neue Notizen').inputValue(), was);
+  await esc();
 });
 await step('cards of a board line up', async () => {
   await set({ snap: true });

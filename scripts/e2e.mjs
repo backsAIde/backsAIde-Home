@@ -19,14 +19,31 @@ spawnSync(process.execPath, [join(root, 'node_modules/electron/install.js')], { 
 const began = Date.now();
 let bad = 0;
 let all = 0;
+let screens = 0;
 /** On Linux passwords are only kept with a keyring: each test gets one of its own, empty and open. */
-const KEYRING = 'printf "\\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; exec "$@"';
+const KEYRING = `
+for i in 1 2 3; do
+  printf "\\n" | gnome-keyring-daemon --foreground --unlock --components=secrets >/dev/null 2>&1 &
+  ring=$!
+  # Whether it is there is asked of the bus: a question to the keyring itself would start a second one, and that is locked.
+  for k in $(seq 100); do
+    timeout 3 dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.freedesktop.secrets 2>/dev/null | grep -q "boolean true" && break 2
+    sleep 0.1
+  done
+  echo "keyring: attempt $i did not come up" >&2
+  kill -9 $ring 2>/dev/null
+done
+"$@"
+code=$?
+kill $ring 2>/dev/null
+exit $code`;
 
 const run = ({ f, l }) =>
   new Promise((done) => {
     const cmd = [process.execPath, '--test-reporter=spec', `e2e/${f}.test.mjs`];
     const linux = process.platform === 'linux';
-    const [file, ...rest] = linux ? ['dbus-run-session', '--', 'sh', '-c', KEYRING, 'sh', ...cmd] : cmd;
+    // A screen of its own: on a shared one the mouse „leaves“ a window whenever another test opens one over it.
+    const [file, ...rest] = linux ? ['xvfb-run', '-n', String(100 + screens++), '-s', '-screen 0 1600x1000x24', 'dbus-run-session', '--', 'sh', '-c', KEYRING, 'sh', ...cmd] : cmd;
     const env = { ...process.env, E2E_SPRACHE: l, ...(linux ? { XDG_CURRENT_DESKTOP: 'GNOME', XDG_DATA_HOME: mkdtempSync(join(tmpdir(), 'bsah-ring-')) } : {}) };
     const p = spawn(file, rest, { cwd: root, env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';

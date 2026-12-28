@@ -1,6 +1,6 @@
 # Datenschutz
 
-Stand: 27.12.2026, Version 0.8.0 Beta.
+Stand: 28.12.2026, Version 0.8.1 Beta.
 
 Verantwortlich für diese Seite und das Programm: Timo Kaepplinger, Anschrift im [Impressum](https://backsaide.de/impressum/), info@backsaide.de.
 

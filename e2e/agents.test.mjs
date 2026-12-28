@@ -252,6 +252,56 @@ await step('coming back to a long conversation shows its end, on a busy computer
     assert.ok((await screen()).includes('</meiner>'), `round ${i + 1} shows the end`);
   }
 });
+await step('somebody who looks in and leaves at once still finds the end afterwards', async () => {
+  for (const ms of [0, 5, 20, 40, 90]) {
+    await page.evaluate(async (wait) => {
+      const go = (name) => [...document.querySelectorAll('[role=radio]')].find((b) => b.textContent.trim() === name).click();
+      for (const name of ['Skills', 'Sitzungen', 'Skills', 'Sitzungen']) {
+        go(name);
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }, ms);
+    await page.waitForTimeout(900);
+    assert.ok((await screen()).includes('</meiner>'), `after ${ms} ms the end is in sight`);
+  }
+});
+await step('who scrolls up stays there while more arrives, and follows again from the end', async () => {
+  const say = (text) => page.evaluate(async (x) => window.home.call('tabWrite', (await window.home.call('agents')).value.tabs[0].id, `${x}\r`), text);
+  const middle = async () => {
+    const b = await page.locator('.xterm').first().boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  // One after the other: the agent of this test answers several at once in any order.
+  for (let i = 0; i < 12; i++) {
+    await say(`lang ${i}`);
+    await shows(`GEHÖRT <lang ${i}>`);
+  }
+  await middle();
+  await page.mouse.wheel(0, -400);
+  await until(async () => !(await screen()).includes('GEHÖRT <lang 11>'), 'scrolled up');
+  await page.waitForTimeout(200);
+  const there = await screen();
+  await say('kommt dazu');
+  await page.waitForTimeout(600);
+  assert.equal(await screen(), there, 'it stays where the person looks');
+  await page.getByRole('radio', { name: 'Skills' }).click();
+  await page.locator('.skl', { hasText: 'meiner' }).waitFor();
+  await page.getByRole('radio', { name: 'Sitzungen' }).click();
+  await page.waitForTimeout(700);
+  assert.ok(!(await screen()).includes('GEHÖRT <kommt dazu>'), 'also after coming back');
+  await middle();
+  // The terminal learns of its new length with the first turn of the wheel.
+  await page.mouse.wheel(0, 4000);
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, 4000);
+  await shows('GEHÖRT <kommt dazu>');
+  await page.waitForTimeout(200);
+  await say('und weiter');
+  await shows('GEHÖRT <und weiter>');
+  // Later steps look for this one.
+  await say('</meiner>');
+  await shows('GEHÖRT <</meiner>>');
+});
 await step('rights and other programs', async () => {
   await settings('Agenten');
   await page.locator('.rw', { hasText: 'Claude Code' }).getByRole('button', { name: 'Was er darf' }).click();

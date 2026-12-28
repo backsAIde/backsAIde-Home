@@ -73,4 +73,4 @@ npm run installer
 
 Logiciel libre sous [GNU AGPL 3.0 ou ultérieure](LICENSE.txt), © 2026 Timo Kaepplinger. Sans garantie, dans la mesure permise par la loi. Origine des parties reprises : [HERKUNFT.md](HERKUNFT.md).
 
-Obsidian, Evernote, Joplin, Windows, macOS, Claude, Codex, ChatGPT, Gemini, Antigravity, Wispr Flow, GitHub Copilot et Ollama sont des marques de leurs propriétaires. backsAIde Home n’a aucun lien avec eux.
+Obsidian, Evernote, Joplin, Windows, macOS, Claude, Codex, ChatGPT, Gemini, Antigravity, Wispr Flow, GitHub Copilot, Cursor, LM Studio et Ollama sont des marques de leurs propriétaires. backsAIde Home n’a aucun lien avec eux.

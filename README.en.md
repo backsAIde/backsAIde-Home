@@ -79,4 +79,4 @@ The installer for your system is then in `out`.
 
 Free software under the [GNU AGPL 3.0 or later](LICENSE.txt), © 2026 Timo Kaepplinger. Without warranty, as far as the law allows. Third-party parts are listed in [HERKUNFT.md](HERKUNFT.md).
 
-Obsidian, Evernote, Joplin, Windows, macOS, Claude, Codex, ChatGPT, Gemini, Antigravity, Wispr Flow, GitHub Copilot and Ollama are trademarks of their owners. backsAIde Home is not connected with them.
+Obsidian, Evernote, Joplin, Windows, macOS, Claude, Codex, ChatGPT, Gemini, Antigravity, Wispr Flow, GitHub Copilot, Cursor, LM Studio and Ollama are trademarks of their owners. backsAIde Home is not connected with them.

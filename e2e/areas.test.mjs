@@ -217,6 +217,21 @@ await step('the help for speaking opens from the search', async () => {
   await esc();
   await find.fill('');
 });
+await step('an area that is open before the window has looked shows its notes', async () => {
+  await btn('Zum Home-Bildschirm').click();
+  await page.locator('.nc').first().waitFor();
+  for (let i = 0; i < 4; i++) {
+    const { value } = await page.evaluate(() => window.home.call('state'));
+    const to = [vault, other].find((p) => p !== value.vault.path);
+    // The window is busy until everything is over: it never sees that something was being opened.
+    await page.evaluate((path) => {
+      void window.home.desk('vaultRecent', path);
+      const end = performance.now() + 900;
+      while (performance.now() < end);
+    }, to);
+    await card(to === other ? 'Suppe' : 'Einkauf').waitFor();
+  }
+});
 await step('an area leaves the list and its files stay', async () => {
   await btn('Bereich Meine Notizen, wechseln').click();
   await page.getByRole('menuitem', { name: 'Bereiche bearbeiten …' }).click();

@@ -24,9 +24,19 @@ interface Held {
   typed: boolean;
   /** When Enter came with nothing typed: a dictation program can be faster with it than with its text. */
   early: number;
-  /** Whether its end was in sight when it last left the screen. */
+  /** Whether the person wants to see its end. Only they can leave it: what drawing and new sizes do to the place does not count. */
   atEnd: boolean;
+  /** A button is held down: they draw the bar or choose text. */
+  busy: boolean;
 }
+/**
+ * Goes back to the end when something other than the person has moved away from it. xterm may stop short of it, as it
+ * learns of its new length only while scrolling: called with every drawing, this goes on until the end is there.
+ */
+const keepEnd = (h: Held): void => {
+  const b = h.term.buffer.active;
+  if (h.atEnd && !h.busy && b.viewportY < b.baseY) h.term.scrollToBottom();
+};
 const EARLY_MS = 500;
 /** Claude waits for a sentence, and asks nothing: not whether to trust the folder, either, which comes before its first report. Of the others that is not known. */
 const waitsForWords = (id: string): boolean => agents.s?.tabs.some((t) => t.id === id && t.agent === 'claude' && t.state === 'läuft' && t.status !== null) ?? false;
@@ -80,7 +90,28 @@ function make(id: string, look: TerminalLook): Held {
   term.loadAddon(new WebLinksAddon(web));
   const box = document.createElement('div');
   box.className = 'tbox';
-  const h: Held = { term, fit, box, ready: false, typed: false, early: 0, atEnd: true };
+  const h: Held = { term, fit, box, ready: false, typed: false, early: 0, atEnd: true, busy: false };
+  // The place is looked at after the terminal has followed.
+  const looked = (): void => void setTimeout(() => (h.atEnd = term.buffer.active.viewportY >= term.buffer.active.baseY), 60);
+  const moved = (): void => {
+    h.atEnd = false;
+    looked();
+  };
+  box.addEventListener('wheel', moved, { passive: true, capture: true });
+  box.addEventListener('keydown', (e) => /^Page|^Home$|^End$|^Arrow/.test(e.key) && e.shiftKey && moved(), { capture: true });
+  box.addEventListener('pointerdown', () => {
+    h.busy = true;
+    // The button may also be let go where the window does not hear of it.
+    const over = new AbortController();
+    for (const end of ['pointerup', 'pointercancel', 'blur'])
+      window.addEventListener(end, () => {
+        over.abort();
+        h.busy = false;
+        looked();
+      }, { capture: true, signal: over.signal });
+  }, { capture: true });
+  term.onWriteParsed(() => keepEnd(h));
+  term.onRender(() => keepEnd(h));
   term.onData((d) => {
     if (d === '\r') {
       // Only for those who dictate with a program of their own: for others a pasted text is a draft until they press Enter.
@@ -158,13 +189,11 @@ export function Term({ id, look, front }: { id: string; look: TerminalLook; fron
     if (back)
       drawn(2, () => {
         begin();
-        if (h.atEnd) drawn(1, () => h.term.scrollToBottom());
+        drawn(1, () => keepEnd(h));
       });
     else begin();
     return () => {
       cancelAnimationFrame(frame);
-      // Closed for good it has nothing left to look at.
-      if (held.get(id) === h) h.atEnd = h.term.buffer.active.viewportY >= h.term.buffer.active.baseY;
       clearTimeout(soon);
       watch.disconnect();
       h.box.remove();
